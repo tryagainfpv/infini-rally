@@ -1,0 +1,16 @@
+{
+  "name": "infini-rally",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "An open-world, cel-shaded rally game that runs in the browser.",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "audit": "node tools/audit-roads.mjs",
+    "plan-roads": "node --max-old-space-size=6500 tools/plan.mjs && node tools/prune.mjs",
+    "test:handling": "node tests/handling.mjs",
+    "test:lobby": "node tests/lobby.mjs",
+    "test:races": "node tests/ai-races.mjs"
+  },
+  "devDependencies": { "playwright-core": "^1.66.1", "three": "^0.180.0" }
+}

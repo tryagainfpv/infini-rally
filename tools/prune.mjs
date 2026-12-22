@@ -1,0 +1,9 @@
+// Remove a stray connection and the street stub it hung from, then repack
+import fs from 'fs';import {W,unpackRoads} from '../js/world.js';const {ROADS}=await import('./out/roads-draft.js');unpackRoads(ROADS);
+const kill=new Set();W.edges.forEach((e,i)=>{const P=e.pts;let a=0,m=0;for(let k=2;k<P.length-1;k++){let d=Math.atan2(P[k+1][0]-P[k][0],P[k+1][1]-P[k][1])-Math.atan2(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1]);if(d>Math.PI)d-=6.2832;if(d<-Math.PI)d+=6.2832;a+=d;if(k<62||P.length-k<62)m=Math.max(m,Math.abs(a))}
+  const n=[e.a,e.b].find(x=>W.nodes[x].e.length===2&&W.nodes[x].e.some(q=>W.edges[q].st));if(!e.st&&!e.tg&&e.len<420&&n!=null&&m>3.4){kill.add(i);kill.add(W.nodes[n].e.find(q=>W.edges[q].st));console.log('cut',i,e.len|0)}});
+const E=ROADS.edges,b=Buffer.from(ROADS.pts,'base64'),a=new Int16Array(b.buffer,b.byteOffset,b.length/2),out=[],ne=[],used=new Set();let o=0;E.forEach((e,i)=>{const n=e[6]*3;if(!kill.has(i)){ne.push(e);for(let k=0;k<n;k++)out.push(a[o+k]);used.add(e[0]);used.add(e[1])}o+=n});
+const nm=new Map(),N=[];ROADS.nodes.forEach((n,i)=>{if(used.has(i)){nm.set(i,N.length);N.push(n)}});ne.forEach(e=>{e[0]=nm.get(e[0]);e[1]=nm.get(e[1])});
+fs.writeFileSync(new URL('../js/roads.js',import.meta.url),`// Written by the road planner. ${ne.length} roads.\nexport const ROADS=${JSON.stringify({nodes:N,edges:ne,vyaw:ROADS.vyaw,pts:Buffer.from(new Int16Array(out).buffer).toString('base64')})};\n`);
+// everything still reachable, no loose ends
+const deg=N.map(()=>0),adj=N.map(()=>[]);ne.forEach(e=>{deg[e[0]]++;deg[e[1]]++;adj[e[0]].push(e[1]);adj[e[1]].push(e[0])});const s=new Set([0]),q=[0];while(q.length)for(const v of adj[q.pop()])if(!s.has(v)){s.add(v);q.push(v)}console.log('nodes',N.length,'reachable',s.size,'loose ends',deg.filter((d,i)=>d===1&&!(N[i][3]&2)).length);
