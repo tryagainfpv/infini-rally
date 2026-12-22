@@ -1,4 +1,4 @@
 import {launch,page,srv} from './drv.mjs';export {srv};export const b=await launch();
-export const boot=async(vw=1100,vh=620,init)=>{const c=await b.newContext({viewport:{width:vw,height:vh}});const p=await page(c,'/index.html',init);await p.waitForFunction('window.G&&G.mode==="title"',null,{timeout:120000});
+export const boot=async(vw=1100,vh=620,init,ctx={})=>{const c=await b.newContext({viewport:{width:vw,height:vh},...ctx});const p=await page(c,'/index.html',init);await p.waitForFunction('window.G&&G.mode==="title"',null,{timeout:120000});
 await p.evaluate(()=>{window.requestAnimationFrame=()=>0;G.fixed=1;const r=G.gfx.render.bind(G.gfx);let off=true;window.draw=()=>{off=false;G.step(1/60,performance.now());off=true};G.gfx.render=(x,z)=>{if(!off)r(x,z);else{G.gfx.cam.updateMatrixWorld()}};window.run=(n,...k)=>{G.keys.clear();k.forEach(q=>G.keys.add(q));for(let i=0;i<n;i++)G.step(1/60,performance.now())}});
 p.S=async(n,e,a)=>{const r=await p.evaluate(e,a);console.log(n,JSON.stringify(r));await p.evaluate(()=>draw());await p.screenshot({path:new URL('./out/',import.meta.url).pathname+n+'.png',timeout:90000})};return p};

@@ -256,6 +256,9 @@ function leg(A,B,avoidDir){ // A,B: {e,i}; returns points from A to B along the 
 export function buildRoute(cps,loop){ // cps: [[x,z],...]
   const S=cps.map(c=>nearestRoad(c[0],c[1]));if(loop)S.push(S[0]);let pts=[],idx=[0],dir=0;
   for(let i=0;i<S.length-1;i++){const l=leg(S[i],S[i+1],dir);if(!l||l.pts.length<2)return null;dir=l.dir;if(pts.length)l.pts.shift();for(const p of l.pts)pts.push([p[0],p[1]]);idx.push(pts.length-1)}
+  return finishRoute(pts,idx,loop)}
+// smooth a raw list of road points and work out distances, bends and corner notes
+export function finishRoute(pts,idx,loop){
   // soften junction corners
   for(let q=0;q<5;q++){const o=pts.map(p=>p.slice());for(let i=1;i<pts.length-1;i++)for(const m of[0,1])pts[i][m]=o[i][m]*.5+(o[i-1][m]+o[i+1][m])*.25}
   const n=pts.length,s=[0],k=new Float32Array(n);for(let i=1;i<n;i++)s.push(s[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));

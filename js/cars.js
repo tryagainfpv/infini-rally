@@ -7,7 +7,7 @@ import {LIVERIES,atlas,paint,hex} from './liveries.js';
 export {LIVERIES};
 
 const VS=`varying vec3 vN;attribute float dmg;varying vec3 vP,vV,vL;varying vec2 vU;varying float vG;void main(){vN=mat3(modelMatrix)*normal;vL=position;vU=uv;vG=dmg;vec4 m=modelMatrix*vec4(position,1.);vP=m.xyz;vV=(modelViewMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
-const NRM=`vec3 fN(vec3 v){vec3 c=cross(dFdx(v),dFdy(v));float l=length(c);if(!(l>1e-20))return vec3(0.,1.,0.);return (vec4(c/l,0.)*viewMatrix).xyz;}
+export const NRM=`vec3 fN(vec3 v){vec3 c=cross(dFdx(v),dFdy(v));float l=length(c);if(!(l>1e-20))return vec3(0.,1.,0.);return (vec4(c/l,0.)*viewMatrix).xyz;}
 vec3 sN(vec3 f,vec3 s,float g){float l=dot(s,s);if(!(l>.04))return f;s/=sqrt(l);if(dot(s,f)<0.)s=-s;vec3 m=mix(s,f,smoothstep(.02,.16,g));return m/max(length(m),1e-4);}
 vec3 shine(vec3 c,vec3 n,vec3 p,float sh,float k){vec3 v=normalize(uEye-p),r=reflect(-v,n);float s=max(dot(r,uSun),0.);c+=uSunC*(smoothstep(.955,.965,s)*.42)*sh*k;float f=pow(1.-max(dot(v,n),0.),3.);c=mix(c,mix(uHor,uTop,smoothstep(0.,.5,r.y))*1.02,(f*.5+smoothstep(.30,.34,r.y)*(1.-smoothstep(.52,.56,r.y))*.13)*k);return c;}`;
 const bodyMat=map=>mat(VS,NRM+`uniform sampler2D map,uDet;uniform float uMud,uRust;varying vec3 vP,vV,vL,vN;varying vec2 vU;varying float vG;void main(){vec3 n=sN(fN(vV),vN,vG);vec3 c=texture(map,vU).rgb;float d=texture(uDet,vL.zy*.7+vL.x*.3).a,d2=texture(uDet,vL.zy*2.3+vL.x).g;
@@ -27,7 +27,7 @@ const glassMat=()=>mat(VS,NRM+`uniform float uIn;varying vec3 vP,vV,vL,vN;varyin
  float a=.52;float cr=smoothstep(.25,.6,vG);vec2 k=vL.xy*vec2(9.,13.)+vL.z*7.;vec2 f=fract(k)-.5;float web=max(smoothstep(.06,.0,abs(f.x+f.y*.7)),smoothstep(.05,.0,abs(f.x*.6-f.y)));c=mix(c,vec3(.9),cr*web*.8);a=max(a,cr*web*.8);if(uIn>.5)a*=.12+cr*web;
  gl_FragColor=vec4(fog(c,vP),a);}`,{side:THREE.DoubleSide,casts:false,transparent:true,depthWrite:false,uniforms:{uIn:{value:0}},blending:THREE.CustomBlending,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor});
 
-class Panel{constructor(A){this.p=[];this.u=[];this.A=A}
+export class Panel{constructor(A){this.p=[];this.u=[];this.A=A}
   v(q,m,sd){this.p.push(q[0],q[1],q[2]);const A=this.A,c=m==='side'?A.side(sd,q[1],q[2]):m==='top'?A.top(q[0],q[2]):m==='front'?A.front(q[0],q[1]):A.rear(q[0],q[1]);this.u.push(c[0]/A.cw,1-c[1]/A.H)}
   tri(a,b,c,m,sd){const n=[(b[1]-a[1])*(c[2]-a[2])-(b[2]-a[2])*(c[1]-a[1]),(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]),(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])];const o=[a[0]+b[0]+c[0],a[1]+b[1]+c[1]-1.8,clamp((a[2]+b[2]+c[2])/3,-1.2,1.2)*-3+a[2]+b[2]+c[2]];if(n[0]*o[0]+n[1]*o[1]+n[2]*o[2]<0)[b,c]=[c,b];this.v(a,m,sd);this.v(b,m,sd);this.v(c,m,sd)}
   grid(P,m,sd){for(let i=0;i<P.length-1;i++)for(let j=0;j<P[i].length-1;j++){const a=P[i][j],b=P[i+1][j],c=P[i+1][j+1],d=P[i][j+1];this.tri(a,b,c,m,sd);this.tri(a,c,d,m,sd)}}

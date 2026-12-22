@@ -1,10 +1,14 @@
 // Race state, standings, and the AI drivers. AI cars run the same physics as the player.
-import {buildRoute,groundHeight,roadAsph,heightBase} from './world.js';
+import {buildRoute,finishRoute,groundHeight,roadAsph,heightBase} from './world.js';
 import {clamp,lerp,sstep,wrapPi,rng} from './util.js';
 import {wx} from './physics.js';
 export const AI_NAMES=['Ilse Varga','Tom Akker','Runa Holt','Dario Penn','Maeve Quist','Oskar Lund','Pia Romer','Jon Teller','Suri Blom','Kit Marlow'];
 export const COUNT=5;
-export function prepRoute(cps,loop){const r=buildRoute(cps,loop);if(!r||r.len<120)return null;const n=r.pts.length,v=r.v=new Float32Array(n);
+// a route from bare road points, for cars that only wander
+export const roughRoute=pts=>pace(finishRoute(pts,[0,pts.length-1],false),false);
+export const paceRoute=r=>pace(r,false);
+export function prepRoute(cps,loop){const r=buildRoute(cps,loop);return!r||r.len<120?null:pace(r,loop)}
+function pace(r,loop){const n=r.pts.length,v=r.v=new Float32Array(n);
   for(let i=0;i<n;i++){let k=0;for(let j=-2;j<=2;j++)k=Math.max(k,Math.abs(r.k[clamp(i+j,0,n-1)]));const a=roadAsph(r.pts[i][0],r.pts[i][1]),mu=lerp(.72,.98,a)*(1-.2*wx.wet)*(wx.arc?1.2:1);v[i]=Math.min(52,Math.sqrt(mu*9.81/Math.max(k,1e-4)));
     const h=j=>heightBase(...r.pts[clamp(j,0,n-1)]),cr=(h(i-4)+h(i+4)-2*h(i))/144;if(cr<-.004)v[i]=Math.min(v[i],Math.sqrt(1.15*9.81/-cr*.9)+4)}
   for(let q=0;q<(loop?2:1);q++)for(let i=n-1;i>=0;i--){const j=i===n-1?(loop?0:i):i+1;if(j!==i)v[i]=Math.min(v[i],Math.sqrt(v[j]*v[j]+2*5.2*3))}
@@ -29,15 +33,16 @@ export function aiDrive(v,e,race,dt,hx){
   const r=race.route,n=r.pts.length,c=v.ctl,sp=Math.max(0,v.speed),loop=r.loop,at=s=>{let j=e.i+Math.round(s/3);return loop?(j%(n-1)):Math.min(j,n-1)};
   if(race.state==='count'){v.hold=true;c.throttle=race.t>-1.2?.7:.1;return}v.hold=false;
   const look=(e.lost?13:4.5)+sp*.42,j=at(look),j2=(j+1)%n,p=r.pts[j],q=r.pts[j2]||p,yR=Math.atan2(q[0]-p[0],q[1]-p[1]);
-  e.lane=lerp(e.lane??0,e.lt??0,dt*.7);let lane=e.lane;if(race.t<5)lane=lerp(e.g0||0,lane,race.t/5);
-  const k=r.k[at(look*1.2)]||0;lane+=clamp(k*26,-.9,.9);const tx=p[0]+Math.cos(yR)*lane,tz=p[1]-Math.sin(yR)*lane;
+  const D=e.dodge;if(D)e.lane=(e.lane??0)+clamp(D.lane-(e.lane??0),-4*dt,4*dt);else e.lane=lerp(e.lane??0,e.lt??0,dt*.7);let lane=e.lane;if(race.t<5)lane=lerp(e.g0||0,lane,race.t/5);
+  const k=r.k[at(look*1.2)]||0;if(!D)lane+=clamp(k*26,-.9,.9);const tx=p[0]+Math.cos(yR)*lane,tz=p[1]-Math.sin(yR)*lane;
   const err=wrapPi(Math.atan2(tx-v.pos.x,tz-v.pos.z)-v.yaw),vd=sp>5?wrapPi(Math.atan2(v.v.x,v.v.z)-v.yaw):0;
   // steer toward the point relative to where the car is actually travelling, damped by yaw rate
   const need=2*sp*Math.sin(err)/look;c.steer=clamp(err*1.15+(need-v.w.y)*.42+(err-vd)*.9,-1,1);
   const idx=at(sp*.22);let vt=r.v[idx]*e.skill;if(e.fin!=null)vt=Math.min(vt,14);if(e.off>4.5)vt=Math.min(vt,15);if(Math.abs(err)>.6)vt=Math.min(vt,9);e.lost=Math.abs(err)>(e.lost?.7:1.25);if(e.lost)vt=Math.min(vt,3.6); // facing the wrong way: crawl round instead of orbiting
-  const over=sp-vt;c.throttle=over<-.5?1:over<.8?.45:0;c.brake=over>1.6?clamp(over*.18,.15,1):0;c.hand=0;
+  if(D)vt=Math.min(vt,D.v);const over=sp-vt;c.throttle=over<-.5?1:over<.8?.45:0;c.brake=over>1.6?clamp(over*.18,.15,1):0;c.hand=0;
   if(Math.abs(vd)>.45)c.throttle*=.45;if(v.spec.fs===0&&Math.max(v.wheels[2].sl,v.wheels[3].sl)>2)c.throttle*=.45;
-  if(hx){for(const o of hx)if(o!==v){const dx=o.pos.x-v.pos.x,dz=o.pos.z-v.pos.z,f=dx*Math.sin(v.yaw)+dz*Math.cos(v.yaw),l=dx*Math.cos(v.yaw)-dz*Math.sin(v.yaw);if(f>0&&f<9+sp*.3&&Math.abs(l)<2){e.lt=clamp((e.lane||0)-Math.sign(l||.1)*1.8,-1.7,1.7);if(f<6&&sp>o.speed)c.throttle*=.5}}if(Math.random()<dt*.15)e.lt=(Math.random()-.5)*1.4}
+  if(D){if(D.hard){c.throttle=0;c.brake=1}if(D.v<.5&&v.speed<1.2){c.throttle=0;c.brake=0;c.hand=1}if(D.back){c.throttle=0;c.brake=.7;c.hand=0;c.steer=0}else if(D.go)c.throttle=1,c.brake=0}
+  else if(hx){for(const o of hx)if(o!==v){const dx=o.pos.x-v.pos.x,dz=o.pos.z-v.pos.z,f=dx*Math.sin(v.yaw)+dz*Math.cos(v.yaw),l=dx*Math.cos(v.yaw)-dz*Math.sin(v.yaw);if(f>0&&f<9+sp*.3&&Math.abs(l)<2){e.lt=clamp((e.lane||0)-Math.sign(l||.1)*1.8,-1.7,1.7);if(f<6&&sp>o.speed)c.throttle*=.5}}if(Math.random()<dt*.15)e.lt=(Math.random()-.5)*1.4}
   if(!(e.prog<=(e.pP??-1e9)+7)||e.fin!=null){e.pP=e.prog;e.pT=race.t}
   // recover when stuck, upside down, lost or getting nowhere
   const upY=1-2*(v.q.x*v.q.x+v.q.z*v.q.z);e.stuck=(sp<1.4||upY<.3||e.off>16)&&e.fin==null?(e.stuck||0)+dt:0;if(e.stuck>1.6&&e.stuck<3.4&&upY>.5&&e.off<9){c.throttle=0;c.brake=1;c.steer=-c.steer}
