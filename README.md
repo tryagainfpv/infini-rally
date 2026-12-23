@@ -30,7 +30,18 @@ npm start
 
 Then open http://localhost:8080. Opening `index.html` straight from disk won't work, because browsers block modules there.
 
-**Multiplayer** uses the live rooms that Claude artifacts provide, so lobbies only work in the version hosted on claude.ai. Everywhere else, including GitHub Pages, the game is single player.
+## Multiplayer
+
+Up to six players. Choose Multiplayer, then **Host a lobby**, and share the four-character code or the invite link. Friends can also find you under **Browse lobbies**, unless you set the lobby to code only. If the host leaves, someone else takes over.
+
+It works on GitHub Pages with no game server. Browsers connect straight to each other using [PeerJS](https://peerjs.com), and only PeerJS's free public service is needed to introduce them. A few things to know:
+
+- Everyone has to use the same copy of the game, so send friends your own link.
+- Because the connections are direct, players' browsers can see each other's IP addresses. Opening the lobby list also connects you to one other player who has it open. Nothing connects in single player.
+- Some school, work and mobile networks block direct connections. Try another network if one person can't join.
+- If the public service is ever down or shut, run your own with `npx peer --port 9000` on a host with HTTPS and put its address in `BROKER` at the top of `js/p2p.js`.
+
+Inside a Claude artifact the game uses Claude's live rooms instead.
 
 ## Controls
 
@@ -69,6 +80,7 @@ Touch controls appear on phones and tablets.
 | `js/gfx.js`, `js/fx.js` | Rendering, dust, sound mixing |
 | `js/engine.js`, `js/ground.js` | Engine and surface sounds |
 | `js/race.js`, `js/net.js`, `js/invite.js` | Races and AI, multiplayer, race invites |
+| `js/p2p.js` | Lobbies over direct browser connections, with PeerJS |
 | `js/traffic.js`, `js/civcars.js` | Highway traffic, civilian car designs |
 | `js/view.js` | Turns the page to landscape on phones |
 | `js/roam.js` | Rally cars wandering the lanes |
@@ -81,7 +93,9 @@ Run `npm install` first. The lobby, race and car-sheet scripts also need Chrome;
 |---|---|
 | `npm run test:handling` | Braking, cornering and slide tests for the physics |
 | `npm run test:races` | AI drivers on random stages |
-| `npm run test:lobby` | Three simulated players hosting, joining and racing |
+| `npm run test:lobby` | Four separate browsers hosting, browsing, joining and racing over real connections |
+| `npm run test:rooms` | Connection stress test: crashes, hand-overs and split rooms |
+| `node tests/lobby.mjs` | The same lobbies on a stand-in for Claude's rooms |
 | `node tests/traffic.mjs`, `node tests/roam.mjs`, `node tests/avoid.mjs` | Highway traffic, roaming cars, and how well they avoid you |
 | `node tests/phone.mjs` | Touch controls and phone layout |
 | `npm run audit` | Checks grades, corner radii and junctions, and draws a map |

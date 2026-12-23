@@ -1,18 +1,25 @@
-// Live sessions. Each player publishes absolute state as presence; the race starter also publishes the AI cars.
+import {P2P} from './p2p.js';
+// Live sessions. In a Claude artifact these run on Claude's live rooms; anywhere else on direct browser connections (p2p.js).
+// Each player publishes absolute state as presence; the race starter also publishes the AI cars.
 const r2=v=>Math.round(v*100)/100,r3=v=>Math.round(v*1000)/1000;
 export const MAX=6;
 export class Net{
   constructor(){this.lobby=null;this.room=null;this.me=null;this.peers=new Map();this.status='wait';this.here=1;this.t0=Date.now();this.onChange=()=>{};this.buf={}}
   // this.lobby is everyone with the page open. It only carries the list of open lobbies.
-  async start(){let R=null;try{R=window.claude?.use?await window.claude.use('room'):null}catch(e){}this.lobby=R;this.status=R?'ready':'off';if(R)R.onPeers(c=>{const n=c.peers.filter(p=>p.kind==='viewer').length,k=JSON.stringify(this.list());if(n!==this.here||k!==this.lk){this.here=n;this.lk=k;this.onChange()}},()=>{this.status='off';this.room=null;this.peers.clear();this.onChange()});this.onChange();}
+  async start(){let R=null;try{R=window.claude?window.claude.use?await window.claude.use('room'):null:window.RTCPeerConnection?new P2P:null}catch(e){}this.lobby=R;this.status=R?'ready':'off';if(R)R.onPeers(c=>{const n=c.peers.filter(p=>p.kind==='viewer').length,k=JSON.stringify([this.list(),this.finding]);if(n!==this.here||k!==this.lk){this.here=n;this.lk=k;this.onChange()}},()=>{this.status='off';this.room=null;this.peers.clear();this.onChange()});this.onChange();}
+  // direct connections only: join and leave the list of open lobbies
+  wake(){if(this.lobby?.p2p)this.lobby.wake()}
+  sleep(){if(this.lobby?.p2p&&!this.room&&this.status!=='wait')this.lobby.sleep()}
+  get finding(){return this.lobby?.p2p?this.lobby.state:'on'}
+  enter(c,mode){const n='s-'+c.toLowerCase();return this.lobby.p2p?this.lobby.join(n,mode):this.lobby.join(n)}
   // ---- lobbies. Each is a named room, 's-' plus a four character code. The earliest arrival is the host.
   static code(){const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let c='';for(let i=0;i<4;i++)c+=A[Math.floor(Math.random()*A.length)];return c}
   static clean(c){return String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4)}
   others(rm){return rm.peers().filter(p=>p.kind==='viewer'&&!p.sameTab)}
-  async host(pub){if(!this.lobby)return'off';const k=this.turn=(this.turn||0)+1;this.status='wait';this.onChange();try{for(let i=0;i<6;i++){const c=Net.code(),rm=await this.lobby.join('s-'+c.toLowerCase());await new Promise(r=>setTimeout(r,900));if(k!==this.turn){rm.leave();return'left'}if(this.others(rm).length){rm.leave();continue}this.pub=pub;this.open(rm,c,Date.now());return'ok'}}catch(e){}if(k===this.turn){this.status='ready';this.onChange()}return'fail'}
-  async joinCode(c){if(!this.lobby)return'off';c=Net.clean(c);if(c.length!==4)return'short';const k=this.turn=(this.turn||0)+1;this.status='wait';this.onChange();const bad=(rm,w)=>{rm?.leave();if(k===this.turn){this.status='ready';this.onChange()}return w};let rm;try{rm=await this.lobby.join('s-'+c.toLowerCase())}catch(e){return bad(null,'fail')}
+  async host(pub){if(!this.lobby)return'off';const k=this.turn=(this.turn||0)+1;this.status='wait';this.onChange();try{for(let i=0;i<6;i++){const c=Net.code();let rm;try{rm=await this.enter(c,'new')}catch(e){if(e.code==='taken')continue;throw e}if(!this.lobby.p2p)await new Promise(r=>setTimeout(r,900));if(k!==this.turn){rm.leave();return'left'}if(this.others(rm).length){rm.leave();continue}this.pub=pub;this.wake();this.open(rm,c,Date.now());return'ok'}}catch(e){}if(k===this.turn){this.status='ready';this.onChange()}return'fail'}
+  async joinCode(c){if(!this.lobby)return'off';c=Net.clean(c);if(c.length!==4)return'short';const k=this.turn=(this.turn||0)+1;this.status='wait';this.onChange();const bad=(rm,w)=>{rm?.leave();if(k===this.turn){this.status='ready';this.onChange()}return w};let rm;try{rm=await this.enter(c,'old')}catch(e){return bad(null,['none','full'].includes(e.code)?e.code:'fail')}
     let o=[];for(let i=0;i<14;i++){await new Promise(r=>setTimeout(r,200));if(k!==this.turn){rm.leave();return'left'}o=this.others(rm).filter(p=>+p.presence.t0);if(o.length&&i>3)break}if(!o.length)return bad(rm,'none');if(o.length>=MAX)return bad(rm,'full');this.pub=true;this.open(rm,c,Math.max(Date.now(),...o.map(p=>+p.presence.t0+1)));return'ok'}
-  open(rm,c,t0){this.code=c;this.room=rm;this.t0=t0;this.status='live';this.peers.clear();this.off=rm.onPeers(q=>this.sync(q),()=>{this.status='off';this.room=null;this.peers.clear();this.onChange()});rm.presence({t0,...this.buf}).catch(()=>{});this.onChange()}
+  open(rm,c,t0){this.code=c;this.room=rm;this.t0=t0;this.status='live';this.peers.clear();this.off=rm.onPeers(q=>this.sync(q),()=>{this.status=this.lobby?.p2p?'ready':'off';this.room=null;this.peers.clear();this.onChange()});rm.presence({t0,...this.buf}).catch(()=>{});this.onChange()}
   get hostId(){let b=[this.t0,this.me||'~',null];for(const[id,o]of this.peers){const t=+o.d.t0||9e15;if(t<b[0]||t===b[0]&&id<b[1])b=[t,id,id]}return b[2]} // null when it is you
   get isHost(){return !this.room||this.hostId===null}
   // hosts advertise themselves to everyone with the page open

@@ -35,7 +35,7 @@ const fail=t=>{$('ltxt').textContent=t};
   try{await Promise.race([Promise.all(['800 40px "Saira Condensed"','700 40px "Saira Condensed"'].map(f=>document.fonts.load(f))),new Promise(r=>setTimeout(r,2500))])}catch(e){}
   await generate(prog);tracks=new Tracks;setTracks(tracks);gfx=new Gfx(c,+save.q);gfx.build(tracks);fx=new Fx(gfx,tracks);traf=G.traf=new Traffic(gfx,snd);roam=G.roam=new Roam(gfx);if(+save.traf&&traf.path){traf.make();traf.show(false)}G.gfx=gfx;G.tracks=tracks;G.W=W;G.net=net;G.fx=fx;
   await new Promise(r=>setTimeout(r));$('s1').dataset.d=`Start in the car park of the old ${W.track.name}, with ${W.km} km of road beyond the gate.`;mapBase();makeGates();makeWrecks();setWorld(save.time,+save.wet);const s=W.spawn;setCar(save.car,s.x,s.z,s.yaw);for(let i=0;i<40;i++)me.step();me.events.length=0;snd.vol=save.vol;snd.evol=save.evol;snd.gvol=save.gvol;snd.cvol=save.cvol;initUI();resize();addEventListener('resize',resize);
-  show('load',false);toTitle('home');last=performance.now();requestAnimationFrame(loop);net.onChange=()=>menu.lobby();net.start().then(()=>{const m=/^#lobby-([a-z0-9]{4})$/i.exec(location.hash);if(m&&net.lobby){menu.go('multi');menu.go('join');$('code').value=m[1].toUpperCase();joinLobby(m[1])}});
+  show('load',false);toTitle('home');last=performance.now();requestAnimationFrame(loop);setInterval(()=>{const t=performance.now();if(net.room&&t-last>900)netTick(t)},500);net.onChange=()=>menu.lobby();net.start().then(()=>{const m=/^#lobby-([a-z0-9]{4})$/i.exec(location.hash);if(m&&net.lobby){menu.go('multi');menu.go('join');$('code').value=m[1].toUpperCase();const go=async n=>{const r=await joinLobby(m[1]);if((r==='none'||r==='fail')&&n&&menu.scr==='join')setTimeout(()=>menu.scr==='join'&&!net.room&&go(n-1),1500)};go(2)}});
 }catch(e){console.error(e);fail('The game could not start: '+e.message)}})();
 function resize(){const w=VIEW.w,h=VIEW.h;gfx.resize(w,h,Math.min(devicePixelRatio||1,[1,1.25,2][gfx.q]));if(G.mode==='map')drawMap()}
 
@@ -143,7 +143,7 @@ function drawRes(){const r=G.race;if(!r)return;const o=r.order,i=o.findIndex(e=>
 
 // ------------------------------------------------------------------ live session
 let sent=0;const num=(a,n)=>Array.isArray(a)&&a.length>=n&&a.every(Number.isFinite);
-function netTick(now){hostTick(now);inv.tick();if(!net.room)return;
+function netTick(now){hostTick(now);inv.tick();if(!net.room){for(const[id,r]of G.rem){r.m.dispose();r.tag.remove();G.rem.delete(id)}return}
   if(now-sent>45){sent=now;if(G.demo)return;const p={s:[Math.round(now),...Net.pack(me)]},r=G.race;const e=r&&r.entries.find(q=>q.me);p.rc=e?[r.id,e.next,e.fin??-1]:null;if(r&&r.host){p.rt=[Math.round(now),Math.round(r.t*1000)];p.ai=G.ais.map(a=>Net.pack(a.veh));p.ax=G.ais.map(a=>[a.e.next,a.e.fin??-1])}net.put(p)}
   for(const[id,o]of net.peers){if(now-(o.at||now)>8000){net.peers.delete(id);menu.lobby();continue}const d=o.d,k=CARS[d.c]?d.c:'kestrel',liv=clamp(d.l|0,0,5);let r=G.rem.get(id);
     if(r&&(r.k!==k||r.liv!==liv)){r.m.dispose();r.tag.remove();G.rem.delete(id);r=null}
@@ -278,7 +278,7 @@ let menu,inv;function toTitle(scr){if(G.race&&!G.demo)endRace();setMode('title')
 function gather(){stopDemo();setMode('title');menu.go('lobby');park(0);try{location.hash='lobby-'+net.code}catch(e){}setTimeout(()=>{if(!net.room||G.mode!=='title')return;for(let i=0;i<W.bays.length;i++){const b=W.bays[i];if([...G.rem.values()].some(r=>Math.hypot(r.veh.pos.x-b.x,r.veh.pos.z-b.z)<3))continue;park(i);break}},900)}
 async function hostLobby(){menu.busy('Opening a lobby…');const r=await net.host(true);if(r==='ok')gather();else if(r!=='left')menu.busy(WHY[r]||WHY.fail)}
 async function joinLobby(code){menu.busy('Looking for lobby '+Net.clean(code)+'…');const r=await net.joinCode(code);if(r==='ok')gather();else if(r!=='left')menu.busy(WHY[r]||WHY.fail);return r}
-const WHY={off:'Live lobbies are not available here. Open this page on claude.ai while signed in.',short:'A code has four letters or numbers.',none:'No lobby is open with that code. Check it with your host.',full:'That lobby is full. It holds six drivers.',fail:'Could not connect. Try again in a moment.'};
+const WHY={off:'Lobbies are not available in this browser.',short:'A code has four letters or numbers.',none:'No lobby is open with that code. Check it with your host.',full:'That lobby is full. It holds six drivers.',fail:'Could not connect. Try again in a moment.'};
 function leaveLobby(){net.leave();G.wasHost=null;try{if(/^#lobby-/.test(location.hash))history.replaceState(null,'',location.pathname+location.search)}catch(e){try{location.hash=''}catch(_){}}}
 let ht=0;function hostTick(now){if(!net.room){G.wasHost=null;return}const h=net.isHost;if(G.wasHost!==h){if(G.wasHost===false&&h)toast('The host left. You are the host now.');G.wasHost=h;menu.lobby();menu.refreshHost()}if(now-ht<900)return;ht=now;net.advertise((save.name||'Driver').slice(0,16),raceOn());
   if(h)net.put({w:[gfx.time,wx.wet,wx.arc]});else{net.put({w:null});const o=net.peers.get(net.hostId),w=o&&o.d.w;if(!G.race&&Array.isArray(w)&&TN.includes(w[0])&&(w[0]!==gfx.time||(w[1]?1:0)!==wx.wet||(w[2]?1:0)!==wx.arc))setWorld(w[0],w[1],w[2]?1:0)}}

@@ -1,0 +1,29 @@
+// Lobbies over real peer connections: four separate browsers and a local copy of the PeerJS service.
+// Host, wrong code, join by code and by link, the list, a race, the host leaving, a crash, and an empty list again.
+import {launch,page,srv,base} from './drv.mjs';import {PeerServer} from 'peer';
+const port=9137,ps=PeerServer({port,host:'127.0.0.1',path:'/'}),b=await launch(),w=ms=>new Promise(r=>setTimeout(r,ms));let bad=0;
+const ok=(n,c,x)=>{if(!c)bad++;console.log(c?'ok  ':'FAIL',n,x===undefined?'':JSON.stringify(x))};
+const until=async(p,f,a,ms=25000)=>{const t=Date.now();for(;;){const r=await p.evaluate(f,a).catch(()=>null);if(r)return((Date.now()-t)/1000).toFixed(1)+' s';if(Date.now()-t>ms)return null;await w(120)}};
+const start=async(n,url='/index.html')=>{const c=await b.newContext({viewport:{width:800,height:450}}),p=await page(c,url,`window.PEER_OPTS={host:'127.0.0.1',port:${port},path:'/',secure:false,config:{iceServers:[]}};localStorage.setItem('x','1')`);await p.waitForFunction('window.G&&G.mode==="title"',null,{timeout:180000});
+  await p.evaluate(n=>{window.requestAnimationFrame=()=>0;G.fixed=1;const r=G.gfx.render.bind(G.gfx);let on=false;G.gfx.render=(x,z)=>{on?r(x,z):G.gfx.cam.updateMatrixWorld()};window.draw=()=>{on=true;G.step(1/60,performance.now());on=false};let l=performance.now();setInterval(()=>{const t=performance.now();G.step(Math.min(.08,(t-l)/1000),t);l=t},40);const i=document.getElementById('name');i.value=n;i.oninput()},n);return p};
+const busy=p=>p.evaluate(()=>[...document.querySelectorAll('.scr:not(.hide) .busy')].map(e=>e.textContent).join()),names=p=>p.evaluate(()=>[...G.rem.values()].map(r=>r.name).sort().join()),pic=async(p,n)=>{await p.evaluate(()=>draw());await p.screenshot({path:new URL('./out/'+n+'.png',import.meta.url).pathname,timeout:90000})};
+const click=(p,id)=>p.evaluate(id=>document.getElementById(id).click(),id);
+const A=await start('Ana'),B=await start('Ben'),C=await start('Cy');
+ok('nothing connects on the title screen',await A.evaluate(()=>G.net.lobby.p2p&&!G.net.lobby.room));
+for(const p of[A,B,C])await p.evaluate(()=>G.menu.go('multi'));await click(C,'u3');
+ok('empty list',await until(C,()=>G.net.finding==='on'&&!document.getElementById('bnone').classList.contains('hide')));
+await click(A,'u1');ok('Ana hosts',await until(A,()=>G.menu.scr==='lobby'&&G.net.isHost));const code=await A.evaluate(()=>G.net.code);
+ok('Cy sees it listed',await until(C,()=>document.querySelector('#blist button')),await C.evaluate(()=>document.getElementById('blist').innerText.replace(/\n/g,' ')));await pic(C,'peer-list');
+await B.evaluate(()=>G.menu.go('join'));await B.fill('#code','ZZZZ');await click(B,'jgo');ok('wrong code',await until(B,()=>[...document.querySelectorAll('.busy')].some(e=>/No lobby is open/.test(e.textContent))));
+await B.fill('#code',code.toLowerCase());await click(B,'jgo');ok('Ben joins by code',await until(B,()=>G.menu.scr==='lobby'&&G.rem.size===1));
+await C.evaluate(()=>document.querySelector('#blist button').click());ok('Cy joins from the list',await until(C,()=>G.menu.scr==='lobby'&&G.rem.size===2));
+const D=await start('Dee','/index.html#lobby-'+code.toLowerCase());ok('Dee joins by link',await until(D,()=>G.menu.scr==='lobby'&&G.rem.size===3));
+await w(1500);for(const[n,p]of[['Ana',A],['Ben',B],['Cy',C],['Dee',D]])ok(n+' sees',(await names(p)).split(',').length===3,[await names(p),'host '+await p.evaluate(()=>G.net.isHost)]);await pic(A,'peer-lobby');
+await B.evaluate(()=>{G.setMode('drive');G.keys.add('KeyW')});await w(5000);const e=await B.evaluate(()=>G.me.pos.toArray()),s=await C.evaluate(()=>[...G.rem.values()].find(r=>r.name==='Ben').veh.pos.toArray());await B.evaluate(()=>G.keys.clear());ok('Cy sees Ben driving',Math.hypot(e[0]-s[0],e[2]-s[2])<12,[e.map(Math.round),s.map(Math.round)]);
+await A.evaluate(()=>document.getElementById('m4').click());ok('invites arrive',(await Promise.all([B,C,D].map(p=>until(p,()=>G.inv.cur)))).every(Boolean));for(const p of[B,C,D])await p.evaluate(()=>G.inv.yes());
+ok('race starts for all',(await Promise.all([A,B,C,D].map(p=>until(p,()=>G.race&&G.race.t>1,0,30000)))).every(Boolean),await Promise.all([A,B,C,D].map(p=>p.evaluate(()=>[G.race?.entries.length,G.race?.t.toFixed(1)]))));
+await A.evaluate(()=>{G.setMode('pause');document.getElementById('p7').click()});ok('Ana leaves, someone takes over',await until(B,()=>G.rem.size===2&&G.net.room)&&await until(C,()=>G.rem.size===2)&&await until(D,()=>G.rem.size===2));await w(2500);const hs=async L=>(await Promise.all(L.map(p=>p.evaluate(()=>G.net.isHost)))).filter(Boolean).length;ok('exactly one host',await hs([B,C,D])===1);
+ok('no cars left behind',await A.evaluate(()=>G.rem.size===0));await A.evaluate(()=>G.menu.go('multi'));await click(A,'u3');ok('Ana finds the lobby again',await until(A,()=>document.querySelector('#blist button')));await A.evaluate(()=>document.querySelector('#blist button').click());ok('and rejoins, seen by all',(await Promise.all([A,B,C,D].map(p=>until(p,()=>G.net.room&&G.rem.size===3)))).every(Boolean));
+let H=null;for(const p of[B,C,D])if(await p.evaluate(()=>!!G.net.room.hub))H=p;await H.context().close();const L=[A,B,C,D].filter(p=>p!==H);ok('the connecting browser is closed',(await Promise.all(L.map(p=>until(p,()=>G.rem.size===2&&(G.net.room.hub||G.net.room.up),0,40000)))).every(Boolean));await w(3000);ok('still exactly one host',await hs(L)===1);
+await L[1].evaluate(()=>{G.setMode('drive')});for(const p of L)await p.evaluate(()=>{document.getElementById('p7').click()});await w(1500);await A.evaluate(()=>{G.menu.go('multi');G.menu.go('browse')});await w(9000);ok('list empties',await A.evaluate(()=>G.net.finding==='on'&&!G.net.list().length),await busy(A));
+console.log(bad?bad+' failed':'all passed');await b.close();srv.close();process.exit(bad?1:0);
