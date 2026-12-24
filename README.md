@@ -93,6 +93,8 @@ Touch controls appear on phones and tablets.
 | `js/traffic.js`, `js/civcars.js` | Highway traffic, civilian car designs |
 | `js/view.js` | Turns the page to landscape on phones |
 | `js/roam.js` | Rally cars wandering the lanes |
+| `js/secret.js` | The seven barn finds: shapes, paint and special parts |
+| `js/replay.js` | Race replays and their cameras |
 
 ## Tools and tests
 

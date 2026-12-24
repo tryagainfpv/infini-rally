@@ -23,7 +23,7 @@ export class Radio{
   next(){if(!this.on)return;this.play(this.i+1)}
   back(){if(!this.on)return;const p=this.wait||this.at<2.5;this.play(p?this.i-1:this.i)}
   // music steps back a little while the co-driver is talking, and goes quiet on the title screen
-  level(mode=this.mode){this.mode=mode;if(!this.c)return;const v=this.on&&mode!=='title'&&mode!=='load'?this.snd.vol*(+this.save.rvol)*2*(this.snd.duck>this.c.currentTime?.5:1)*(mode==='drive'||mode==='res'?1:.6):0;if(v!==this.lv){this.lv=v;this.out.gain.setTargetAtTime(v,this.c.currentTime,.09)}}
+  level(mode=this.mode){this.mode=mode;if(!this.c)return;const v=this.on&&mode!=='title'&&mode!=='load'?this.snd.vol*(+this.save.rvol)*2*(this.snd.duck>this.c.currentTime?.5:1)*(mode==='drive'||mode==='res'||mode==='replay'?1:.6):0;if(v!==this.lv){this.lv=v;this.out.gain.setTargetAtTime(v,this.c.currentTime,.09)}}
   // ---- what is on screen, lower left
   keys(){let g=null;try{g=[...(navigator.getGamepads?.()||[])].find(q=>q&&q.connected&&q.mapping==='standard')}catch(e){}return g?'pad':VIEW.mob?'touch':'key'}
   show(id,html,s){const e=$(id);if(html){e.innerHTML=html;e.classList.remove('hide')}e['t']=s}

@@ -4,6 +4,7 @@
 // sec: tuck (sill tumble-in), top (shoulder roll), cr (height of the feature line, 0-1), sc (door scallop depth), rise (feature line climb).
 // win: glass breaks along the side, screen to tail. front/rear: details as [m mirrored | c central, colour, stand-off, points u,y...], u is a fraction of half width.
 // Colours: k black, g graphite, c chrome, w lit white, y lit warm, r lit red, a lit amber, R dark red lens, b body, p accent, s smoked lens.
+import {SHEETS} from './secret.js';
 const bar=(c,y,h,a,b,o=.012)=>['c',c,o,-a,y+h,a,y+h,b,y,-b,y];
 export const SHAPES={
  // Kestrel: "a hawk leaning forward". Wedge line rising to the tail, brow lamps, gaping lower mouth.
@@ -124,4 +125,4 @@ SHAPES.solenne.front.push(['m','k',.006,.62,.475,.93,.485,.91,.435,.64,.43],['m'
 // makers' badges: a plain shape of each firm's own
 for(const[k,y,yr]of[['kestrel',.665,.90],['sorano',.655,.83],['orrin',.665,.91],['juno',.69,.985],['zest',.70,.86],['corvo',.615,.80],['solenne',.52,.62],['calder',.80,.88],['merle',.49,.50]]){const s=SHAPES[k],n={kestrel:3,juno:3,calder:6,sorano:4,orrin:4,zest:12,corvo:5,solenne:12,merle:4}[k],B=(Y,r)=>['c','c',.018,...Array.from({length:n},(_,i)=>[Math.sin(i/n*6.283)*r*(n===4?1.5:1.1)/s.W,Y+Math.cos(i/n*6.283)*r]).flat()];s.front.push(B(y,.030));s.rear.push(B(yr,.028))}
 // The corners of the nose and tail must turn in ahead of the wheel opening: short overhangs get a tighter corner and a little more length
-for(const k in SHAPES){const s=SHAPES[k],nf=Math.min(...s.nose.map(n=>n[1])),nr=Math.min(...s.tail.map(n=>n[1])),f=.065-(s.zF+nf-(s.fa+s.arch+.02)-s.sw),r=.065-(-(s.zR-nr)+(s.ra-s.arch-.02)-s.swR);if(f>0){const a=Math.min(.07,f*.45);s.zF+=a;s.sw-=f-a}if(r>0){const a=Math.min(.06,r*.45);s.zR-=a;s.swR-=r-a}}
+Object.assign(SHAPES,SHEETS);for(const k in SHAPES){const s=SHAPES[k];if(s.open)continue;const nf=Math.min(...s.nose.map(n=>n[1])),nr=Math.min(...s.tail.map(n=>n[1])),f=.065-(s.zF+nf-(s.fa+s.arch+.02)-s.sw),r=.065-(-(s.zR-nr)+(s.ra-s.arch-.02)-s.swR);if(f>0){const a=Math.min(.07,f*.45);s.zF+=a;s.sw-=f-a}if(r>0){const a=Math.min(.06,r*.45);s.zR-=a;s.swR-=r-a}}

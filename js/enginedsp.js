@@ -17,7 +17,15 @@ export const CARS={
  pip:{name:'Pip 1100',note:'Sixties four, no turbo',red:8000,idle:1000,fire:I4,run:[.40,.45,.43,.38],tail:1.7,body:[[165,2,1],[480,2.2,1.3],[1400,1.8,1]],turbo:0,pops:.8,whine:1,intake:1.7},
  halvard:{name:'Halvard 240',note:'Big old four, no turbo',red:7600,idle:900,fire:I4,run:[.75,.86,.88,.78],tail:2.9,body:[[92,2.2,1.3],[250,2.2,1.2],[760,1.8,1]],turbo:0,pops:.7,whine:.4,intake:1.8},
  merle:{name:'Merle A11',note:'Rear-engined four, no turbo',red:7800,idle:950,fire:I4,run:[.55,.68,.60,.72],tail:1.1,body:[[140,2,1.1],[400,2.2,1.3],[1150,1.8,1.1]],turbo:0,pops:.9,whine:.5,intake:1.6},
- bastion:{name:'Bastion Trail',note:'Burbling V8, no turbo',red:5600,idle:700,fire:V8,bank:XP,run:[.5,.95,.55,1.0,.98,.52,1.02,.54],tail:3.2,body:[[62,2,1.7],[160,2.2,1.4],[480,1.8,.9]],turbo:0,pops:.7,whine:.25,intake:1.2}
+ bastion:{name:'Bastion Trail',note:'Burbling V8, no turbo',red:5600,idle:700,fire:V8,bank:XP,run:[.5,.95,.55,1.0,.98,.52,1.02,.54],tail:3.2,body:[[62,2,1.7],[160,2.2,1.4],[480,1.8,.9]],turbo:0,pops:.7,whine:.25,intake:1.2},
+ // barn finds
+ vesper:{name:'Vesper Zero',red:7800,idle:950,fire:I6,run:[.42,.60,.48,.66,.44,.58],tail:1.5,body:[[118,2,1.2],[340,2.2,1.3],[1250,1.7,1.2]],turbo:1.6,pops:1.7,whine:1.2},
+ marrow:{name:'Old Marrow',red:3800,idle:520,fire:V8,run:[.30,.42,.34,.47,.32,.45,.37,.49],tail:3.6,body:[[58,2.2,1.9],[150,2.2,1.5],[430,1.7,1]],turbo:0,pops:1.5,whine:.9,intake:1.9},
+ tuck:{name:'Tuck',red:9400,idle:1150,fire:I4,run:[.36,.38,.37,.39],tail:.9,body:[[185,2,1],[540,2.2,1.3],[1700,1.7,1.3]],turbo:0,pops:1.2,whine:.8,intake:2.3},
+ hearse:{name:'Hearse 9',red:5400,idle:620,fire:V8,bank:XP,run:[.55,1.02,.60,1.05,1.0,.56,1.08,.58],tail:3.0,body:[[56,2.1,1.9],[142,2.2,1.5],[430,1.8,1]],turbo:0,pops:1.1,whine:.2,intake:1.2},
+ skarn:{name:'Skarn Dune',red:7600,idle:950,fire:I4,run:[.40,.92,.96,.44],tail:.8,body:[[130,2.2,1.4],[370,2.2,1.3],[1050,1.7,1]],turbo:0,pops:1.4,whine:.8,intake:1.5},
+ dozy:{name:'Dozy',red:7000,idle:850,fire:I4,run:[.6,.7,.64,.75],tail:2.3,body:[[98,2.2,1.3],[290,2.2,1.2],[880,1.8,.9]],turbo:1.3,pops:1.1,whine:.8},
+ lumen:{name:'Lumen',red:12000,idle:0,ev:1,fire:[0],run:[.5],tail:1,body:[[100,2,1]],turbo:0,pops:0,whine:0}
 };
 // the balance of the layers, 1 is neutral. growl: low uneven throb. bark: how hard the pipe tears. rasp: bright edge. rough: how
 // different each firing is. The rest speak for themselves
@@ -28,7 +36,7 @@ export class EngineCore{
   constructor(sr,key='kestrel',feel={}){this.sr=sr;this.seed=12345;this.F={...FEEL,...feel};this.p={rpm:900,load:0,boost:0,gear:0,push:0,cut:0,limit:0,off:0};this.banged=0;this.rpm=900;this.load=0;this.boost=0;this.car(key)}
   R(){let s=this.seed;s^=s<<13;s^=s>>>17;s^=s<<5;this.seed=s;return(s>>>0)/4294967296}
   car(key){const c=this.c=CARS[key]||CARS.kestrel,sr=this.sr,n=c.fire.length;this.N=n;this.ph=0;this.old=new Float32Array(n).fill(9);this.amp=new Float32Array(n).fill(.2);this.dec=new Float32Array(n).fill(.002);this.at=new Float32Array(n).fill(1);this.jit=new Float32Array(n);
-    this.bias=c.fire.map((_,i)=>[.10,-.13,.05,-.07,.12,-.04,.08,-.11][i]);this.runs=c.run.map(l=>new Pipe(sr,l,.52,.62));const banks=c.bank?2:1;this.tails=[];for(let b=0;b<banks;b++)this.tails.push(new Pipe(sr,c.tail*(b?1.09:1),.46,.34));
+    this.bias=c.fire.map((_,i)=>[.10,-.13,.05,-.07,.12,-.04,.08,-.11][i%8]);this.runs=c.run.map(l=>new Pipe(sr,l,.52,.62));const banks=c.bank?2:1;this.tails=[];for(let b=0;b<banks;b++)this.tails.push(new Pipe(sr,c.tail*(b?1.09:1),.46,.34));
     this.body=c.body.map(([f,q,g])=>({f:new BP(sr,f,q),g}));this.pres=new BP(sr,2300,.9);this.low=new BP(sr,c.body[0][0]*.75,.8);this.in1=new BP(sr,250,2.2);this.in2=new BP(sr,640,1.8);this.m1=new BP(sr,1500,2);this.m2=new BP(sr,3300,1.6);this.tb=new BP(sr,3000,6);this.fb=new BP(sr,1900,1.4);this.pb=new BP(sr,1300,.8);
     this.dc=0;this.ns=0;this.n2=0;this.n3=0;this.lp1=0;this.lp2=0;this.clk=0;this.tw=0;this.tq=0;this.wob=0;this.wt=0;this.gp=0;this.lg=0;this.pop=[];this.fl=null;this.afl=0;this.hot=0;this.was=0;this.wcut=0;this.sl=0}
   bang(k,at=0){this.banged++;if(this.pop.length<10)this.pop.push({t:-at,k,d:.0035+this.R()*.009,f:70+this.R()*90,n:.5+this.R()*.7})}
@@ -38,7 +46,12 @@ export class EngineCore{
     this.was=p.load>this.was?p.load:this.was+(p.load-this.was)*Math.min(1,dt/.12);if(lift)this.was=0;
     if(p.load<.15&&this.rpm>3200&&this.hot>.12&&this.R()<dt*11*c.pops*F.pops*this.hot*rr)this.bang(.25+this.R()**2*.95);
     if(this.wcut&&!p.cut&&this.rpm>3500)this.bang(.7+this.R()*.6);this.wcut=p.cut}
-  process(L,Rr,n){const sr=this.sr,p=this.p,F=this.F,c=this.c,N=this.N,R=()=>this.R(),dt=1/sr;this.events(n/sr);const kr=1-Math.exp(-1/(sr*.012)),kl=1-Math.exp(-1/(sr*.018)),two=this.tails.length>1;
+  // no pistons: the motor sings at its pole frequency and overtones, the inverter hisses above it, and the reduction gear sits underneath
+  hum(L,Rr,n){const sr=this.sr,p=this.p,k=1-Math.exp(-1/(sr*.012)),kl=1-Math.exp(-1/(sr*.03));for(let i=0;i<n;i++){this.rpm+=(p.rpm-this.rpm)*k;this.load+=(p.load-this.load)*kl;const w=this.R()*2-1,rr=cl(this.rpm/this.c.red,0,1.1),f=Math.max(18,this.rpm/60*3),L0=this.load,q=.18+.82*Math.max(L0,rr*.35);this.ns+=(w-this.ns)*.45;this.n2+=(w-this.n2)*.06;
+      this.ph=(this.ph+f/sr)%4;this.tq=(this.tq+f*2.667/sr)%4;this.gp=(this.gp+(1900+f*2.2+this.n2*160)/sr)%4;const s=x=>Math.sin(PI2*x),a=Math.min(1,rr*9);
+      let y=(s(this.ph)*.34+s(this.ph*2+.13*s(this.ph))*.26*(.4+rr)+s(this.ph*3)*.10+s(this.ph*.5)*.22*L0)*q*a;y+=(s(this.tq)*.13+s(this.tq*2)*.05)*q*a*(.5+rr);y+=s(this.gp+.25*s(this.ph))*.030*L0*a;y+=(this.ns-this.n2)*(.02+.10*L0*rr)*a+this.n2*.05*rr;y+=s(this.ph*.25)*.02*(1-a);
+      const o=Math.tanh(y*1.15);L[i]=o;if(Rr)Rr[i]=o}}
+  process(L,Rr,n){if(this.c.ev)return this.hum(L,Rr,n);const sr=this.sr,p=this.p,F=this.F,c=this.c,N=this.N,R=()=>this.R(),dt=1/sr;this.events(n/sr);const kr=1-Math.exp(-1/(sr*.012)),kl=1-Math.exp(-1/(sr*.018)),two=this.tails.length>1;
     for(let i=0;i<n;i++){
       this.rpm+=(p.rpm-this.rpm)*kr;this.load+=(p.load-this.load)*kl;const tgt=c.turbo?p.boost:0;this.boost+=(tgt-this.boost)*(tgt<this.boost?dt/.07:dt/.05);
       const L0=this.load,rr=cl(this.rpm/c.red,0,1.1),w=R()*2-1;this.ns+=(w-this.ns)*.45;this.n2+=(w-this.n2)*.06;

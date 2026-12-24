@@ -67,7 +67,7 @@ export class Vehicle{
     F.addScaledVector(this.v,-.6*s.Cd*v);const dn=.6*s.Cl*2*v*v;F.addScaledVector(up,-dn);
     // engine and clutch
     const pw=1-.55*this.dmg.engine,rr=clamp(this.eng/red,0,1.1),turbo=s.lag?lerp(.38,1,this.boost):1,cut=this.eng>red*.995||this.shiftT>0?0:1;
-    let Te=th*cut*s.T*pw*turbo*(1-.55*((rr-.62)/.62)**2);if(this.dead)Te=0;Te-=(1-th*cut)*(14+s.T*.13*rr);if(this.eng<95)Te+=(95-this.eng)*8;
+    let Te=th*cut*s.T*pw*turbo*(s.ev?1-.55*clamp((rr-.35)/.65,0,1.2):1-.55*((rr-.62)/.62)**2);if(this.dead)Te=0;Te-=(1-th*cut)*(14+s.T*.13*rr);if(this.eng<95)Te+=(95-this.eng)*8;
     const Ie=.16;this.eng+=Te/Ie*h;
     let wd=0;const fs=s.fs;const af=(ws[0].om+ws[1].om)/2,ar=(ws[2].om+ws[3].om)/2;wd=fs*af+(1-fs)*ar;
     const Iw=s.mass<800?.85:1.25,Ng=wd*gr,nd=dr.length;let cap=s.T*1.9*(this.shiftT>0?0:1)*(s.lag&&th>.5&&gr>0&&this.gear===1&&Ng<.44*red?clamp((this.eng-.36*red)/(.12*red),0,1):clamp((this.eng-(th>.05?88:104))/90,0,1)); // off the line the clutch slips and holds the engine up in its power band

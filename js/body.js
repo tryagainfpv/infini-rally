@@ -27,7 +27,7 @@ export function build(s,B,GL){ // B: painted panels, GL: glass. Both have grid(p
   for(const sd of[1,-1])B.grid(zs.map(z=>{const y0=P.yb(z),y1=P.belt(z),c=P.crease(z),at=t=>lerp(s.sill,y1,t),lo=[0,.09,.2,.32,.44,.56,.68,.8,.91],hi=[at(c-.085),at(c-.03),at(c),at(c+(1-c)*.35),at(c+(1-c)*.7),y1],r=[],y6=Math.max(hi[0],y0+.012);const ar=P.arch(z)>s.sill&&y0>s.sill+.01,fx=[0,.026,.054,.085,.125];lo.forEach((t,i)=>{const a=lerp(y0,y6,t),q=y0+(fx[i]??0);r.push(ar&&i<5&&q<lerp(y0,y6,.66)?q:ar&&i>4?lerp(Math.min(y0+.125,lerp(y0,y6,.55)),y6,(i-4)/5):a)});for(let i=1;i<r.length;i++)r[i]=Math.max(r[i],r[i-1]+.0005);let p=y6;hi.forEach((y,i)=>{y=i===5?y1:Math.min(y1-.004*(5-i),Math.max(y,p));r.push(y);p=y+.003});return r.map(y=>P.side(sd,z,y))}),'side',sd);
   const U=[-1,-.93,-.8,-.62,-.46,-.38,-.2,0,.2,.38,.46,.62,.8,.93,1],dk=(z0,z1,n)=>B.grid(Array.from({length:n+1},(_,i)=>{const z=lerp(z0,z1,i/n);return U.map(u=>P.deck(u,z))}),'top');
   const zc=s.cowl-.12;{const Z=[zc];for(let z=zc+.12;z<s.zF-.05;z+=.12)Z.push(z);Z.push(s.zF);for(let i=0;i<Z.length-1;i++)dk(Z[i],Z[i+1],1)}
-  if(s.gd-s.zR>.1)dk(s.zR,s.gd+.12,Math.max(2,Math.round((s.gd-s.zR)/.11)));
+  if(s.gd-s.zR>.1&&!s.bed)dk(s.zR,s.gd+.12,Math.max(2,Math.round((s.gd-s.zR)/.11)));
   // shoulders between the side and the glass
   const uS=(n,f)=>Array.from({length:n+1},(_,i)=>f(i/n)),gx=z=>lerp(s.gwR,s.gw,clamp((z-s.gd)/(s.cowl-s.gd),0,1));
   for(const sd of[1,-1])B.grid(uS(18,t=>{const z=lerp(s.gd+.04,s.cowl-.02,t),y=P.belt(z),a=P.side(sd,z,y),g=Math.min(gx(z),Math.abs(a[0])-.015);return[a,[sd*lerp(Math.abs(a[0]),g,.5),y+.012,z],[sd*g,y+.014,z]]}),'top');
