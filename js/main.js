@@ -20,7 +20,7 @@ import {Replay} from './replay.js';
 // Testing switch: every car is in the garage from the start. Set to false to earn them from barns again.
 const UNLOCK_ALL=true;
 const $=id=>document.getElementById(id),V3=THREE.Vector3,show=(id,on)=>$(id).classList.toggle('hide',!on);
-const SKEY='scree-rally-1';let save={own:['kestrel','halvard'],car:'kestrel',liv:{},tune:{},name:'',q:matchMedia('(pointer:coarse)').matches?0:1,auto:1,align:.85,time:'Morning',wet:0,gho:1,vol:.7,evol:.85,gvol:.5,cvol:1,rvol:.6,song:'',call:1,dmg:2,mph:0,abs:1,shake:1,head:1,traf:1,npc:1,arc:1,tsd:0,pre:{},cus:{}};
+const SKEY='scree-rally-1';let save={own:['kestrel','halvard'],car:'kestrel',liv:{},tune:{},name:'',q:matchMedia('(pointer:coarse)').matches?0:1,auto:1,align:.85,time:'Morning',wet:0,gho:1,vol:.5,evol:.4,gvol:.5,cvol:.5,rvol:.4,song:'',call:1,dmg:2,mph:0,abs:1,shake:1,head:1,traf:1,npc:1,arc:1,tsd:0,pre:{},cus:{}};
 try{const s=JSON.parse(localStorage.getItem(SKEY)||'{}');Object.assign(save,s);if(!Array.isArray(save.found))save.found=ORDER.filter(k=>k!=='kestrel'&&k!=='halvard'&&save.own.includes(k));if(!save.own.includes(save.car))save.car='kestrel'}catch(e){}
 if(!Array.isArray(save.found))save.found=[];const starters=['kestrel','halvard'],garageOf=()=>save.own=[...(UNLOCK_ALL?ORDER:ORDER.filter(k=>starters.includes(k)||save.found.includes(k))),...SECRET.filter(k=>save.found.includes(k))];garageOf();if(!save.own.includes(save.car))save.car='kestrel';
 let best={};try{best=JSON.parse(localStorage.getItem('scree-best-1')||'{}')||{}}catch(e){}
