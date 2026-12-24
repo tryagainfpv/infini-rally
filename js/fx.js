@@ -5,7 +5,7 @@ import {groundHeight,WATER,W} from './world.js';
 import {wx} from './physics.js';
 import {trimMat,fellMat} from './cars.js';
 import {CLIPS} from './clips.js';
-import {ENG,EngineBank,EngineVoice} from './engine.js';
+import {EngineAudio} from './engineaudio.js';
 import {Ground} from './ground.js';
 import {clamp,lerp,sstep} from './util.js';
 const N=1500;
@@ -64,7 +64,9 @@ export class Sound{
     // a touch of forest slap on the engines
     const ir=c.createBuffer(2,c.sampleRate*.55,c.sampleRate);for(let ch=0;ch<2;ch++){const q=ir.getChannelData(ch);let l=0;for(let i=0;i<q.length;i++){const t=i/c.sampleRate;l=l*.55+(Math.random()*2-1)*.45;q[i]=l*Math.exp(-t*8.5)*(t<.018?.1:1)}}
     const bus=this.eb=c.createGain(),wet=this.ew=c.createGain(),cv=c.createConvolver();cv.buffer=ir;bus.gain.value=this.evol;wet.gain.value=.22;bus.connect(out);bus.connect(cv).connect(wet).connect(out);
-    this.me=new EngineVoice(c,bus,true);this.ot=[new EngineVoice(c,bus),new EngineVoice(c,bus)];
+    this.me=new EngineAudio(c,bus,true);this.me.onpop=()=>this.popped=.06;this.ot=[new EngineAudio(c,bus),new EngineAudio(c,bus)];
+    // silent while the window is in the background, and fully stopped while it is hidden
+    if(!this.watch){this.watch=true;addEventListener('blur',()=>this.away=true);addEventListener('focus',()=>this.away=false);document.addEventListener('visibilitychange',()=>{if(this.ctx)document.hidden?this.ctx.suspend():this.ctx.resume()})}
     this.gd=new Ground(c,out);this.sk=noise('bandpass',1500,5);this.wi=noise('lowpass',500,.3);this.rn=noise('highpass',2600,.4);this.tn=noise('bandpass',620,.55);this.nb=nb;this.voice()}catch(e){this.ctx=null}}
   // the co-driver: short recorded clips, queued back to back
   voice(){return this.vp||(this.vp=(async()=>{try{if(!this.ctx)return false;const r=await fetch('./audio/codriver.mp3');if(!r.ok)throw 0;this.vb=await this.ctx.decodeAudioData(await r.arrayBuffer());return true}catch(e){this.vp=null;return false}})())}
@@ -74,23 +76,19 @@ export class Sound{
   set(p,v,t=.04){p.setTargetAtTime(v,this.ctx.currentTime,t)}
   // short shaped noise: pops, valves, clunks, stones
   burst(o){const c=this.ctx,t=c.currentTime+(o.at||0),s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=this.nb;s.playbackRate.value=o.rate||1;f.type=o.type||'bandpass';f.frequency.setValueAtTime(o.f,t);if(o.f2)f.frequency.exponentialRampToValueAtTime(o.f2,t+o.d);f.Q.value=o.q||1;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(o.g,t+(o.a||.002));g.gain.exponentialRampToValueAtTime(.0002,t+o.d);s.connect(f).connect(g).connect(o.eng?this.eb:this.out);s.start(t,Math.random()*1.5,o.d+.05)}
-  pop(k){this.burst({f:190+Math.random()*160,f2:70,q:.8,g:3.1*k,d:.11,type:'lowpass',eng:1});this.burst({f:1300+Math.random()*1400,q:.7,g:1.35*k,d:.055,eng:1});this.popped=.06}
-  update(v,others,cam,active,o={}){if(!this.ctx)return;const c=this.ctx,s=v.spec,d=ENG[v.key],R=Math.random,dt=o.dt||.016,sp=v.v.length();this.set(this.out.gain,active*this.vol*(this.duck>c.currentTime?.55:1),.12);this.set(this.eb.gain,this.evol*1.6,.1);
-    const rr=v.rpm/s.red,cut=v.shiftT>0,lim=rr>.985&&v.thr>.4&&Math.sin(c.currentTime*140)>.1,th=cut||lim?0:v.thr,inn=o.inside||0,dist=v.pos.distanceTo(cam);
+  update(v,others,cam,active,o={}){if(!this.ctx)return;const c=this.ctx,s=v.spec,R=Math.random,dt=o.dt||.016,sp=v.v.length();if(this.away)active=0;this.set(this.out.gain,active*this.vol*(this.duck>c.currentTime?.55:1),.12);this.set(this.eb.gain,this.evol*1.6,.1);
+    const rr=v.rpm/s.red,inn=o.inside||0,dist=v.pos.distanceTo(cam);
     const side=(q,e)=>{const x=q.pos.x-cam.x,z=q.pos.z-cam.z,l=Math.hypot(x,z)||1;return clamp((x*e.x+z*e.z)/l*Math.min(1,l/8),-1,1)},rt=o.right||{x:1,z:0};
     // the car you are in
-    this.me.use(EngineBank.get(c,v.key,s));const far=1/(1+Math.max(0,dist-7)*.085),tone=inn===2?1500+v.rpm*.16+th*1300:inn===1?4200+th*2500:clamp(12000/(1+Math.max(0,dist-8)*.03),1500,12000);
-    this.me.set(v.rpm,th,far*(inn===2?.95:1),tone,dist>9?side(v,rt)*.8:0);this.set(this.ew.gain,inn===2?.07:.22,.2);
-    const w=(s.fs===0?v.wheels[2].om+v.wheels[3].om:s.fs===1?v.wheels[0].om+v.wheels[1].om:(v.wheels[0].om+v.wheels[1].om+v.wheels[2].om+v.wheels[3].om)/2)/2,cab=inn===2?2.6:inn?1.5:1,gw=d.whine*cab*Math.min(1,Math.abs(w)/45)*(v.gear===-1?2.2:1);
-    this.set(this.me.w1.o.frequency,60+Math.abs(w)*s.fin/6.283*17,.03);this.set(this.me.w1.g.gain,gw*(.009+.020*th),.05);this.set(this.me.w2.o.frequency,60+v.rpm/60*19,.02);this.set(this.me.w2.g.gain,gw*(.004+.010*th)*rr,.05);
-    const b=v.boost*(s.lag||v.key==='kestrel'?1:0);this.set(this.me.t1.o.frequency,2300+b*5200,.08);this.set(this.me.t1.g.gain,d.turbo*b*b*.013*cab*.7,.06);this.set(this.me.t2.o.frequency,3500+b*7600,.08);this.set(this.me.t2.g.gain,d.turbo*b*b*.006,.06);
-    // events: boost dumped on lift, overrun pops, gear engagement
-    if((this.pt||0)>.6&&v.thr<.25&&b>.3&&d.turbo){if(d.flutter>.4){const n=5+Math.round(d.flutter*4);for(let i=0;i<n;i++)this.burst({at:i*.043+i*i*.0016,f:2300-i*130,q:1.6,g:.34*b*(1-i/(n+1))*cab*.7,d:.04,a:.006,eng:1})}else this.burst({f:4200,f2:1900,q:.8,g:.34*b,d:.26,a:.012,eng:1})}
-    this.lift=v.thr<.12&&rr>.42?(this.lift||0)+dt:0;if(this.lift>.08&&R()<d.pops*dt*(this.lift<1.1?9:2.5)*rr)this.pop((.4+R()*.7)*far);if(v.gear!==this.pg){if(this.pg&&v.gear>0&&active){this.burst({f:150,f2:80,q:1.2,g:.55*cab*.6,d:.07,type:'lowpass'});this.burst({at:.012,f:1900,q:2.5,g:.10*cab,d:.03});if(v.gear>this.pg&&rr>.7&&R()<d.pops*.55)this.pop((.4+R()*.5)*far)}this.pg=v.gear}this.pt=v.thr;
+    const far=1/(1+Math.max(0,dist-7)*.085),cab=inn===2?1.9:inn?1.35:1,W=v.wheels,om=(s.fs===0?W[2].om+W[3].om:s.fs===1?W[0].om+W[1].om:(W[0].om+W[1].om+W[2].om+W[3].om)/2)/2,E=this.me;
+    // where the drivetrain meets the sound: engine revs, throttle and boost straight from the physics, gearbox from the driven wheels
+    E.use(v.key);E.set({rpm:v.rpm,red:s.red,throttle:v.thr,boost:v.boost,shaft:om*s.fin,shifting:v.shiftT>0,reverse:v.gear===-1,cabin:cab,level:far*(inn===2?.95:1),tone:inn===2?1500+v.rpm*.16+v.thr*1300:inn===1?4200+v.thr*2500:clamp(9000/(1+Math.max(0,dist-8)*.03),1400,9000),pan:dist>9?side(v,rt)*.8:0},dt);this.set(this.ew.gain,inn===2?.07:.22,.2);
+    // the model fires its own pops, flutter and limiter, and lights the exhaust through onpop. The clunk of the gears is added here
+    if(v.gear!==this.pg){if(this.pg&&v.gear>0&&active){this.burst({f:150,f2:80,q:1.2,g:.55*cab*.6,d:.07,type:'lowpass'});this.burst({at:.012,f:1900,q:2.5,g:.10*cab,d:.03});}this.pg=v.gear}
     // the two nearest other cars, with distance, side and doppler
-    const L=others.map(q=>[q.pos.distanceTo(cam),q]).filter(q=>q[0]<190).sort((a,b)=>a[0]-b[0]).slice(0,2);for(const e of this.ot)if(e.v&&!L.some(q=>q[1]===e.v))e.v=null;for(const[,q]of L)if(!this.ot.some(e=>e.v===q)){const e=this.ot.find(e=>!e.v);if(e){e.v=q;e.use(EngineBank.get(c,q.key,q.spec))}}
-    for(const e of this.ot){const q=e.v;if(!q){if(e.live)e.set(1500,0,0,3000);continue}const D=q.pos.distanceTo(cam);let rpm=q.rpm;if(q.kin){const z=q.spec,ew=Math.abs(q.v.length())/z.R*z.fin*9.549;let g=0;while(g<z.gears.length-1&&ew*z.gears[g]>z.red*.88)g++;rpm=Math.max(1000,ew*z.gears[g])}
-      const vr=((q.v.x-(o.free?0:v.v.x))*(q.pos.x-cam.x)+(q.v.z-(o.free?0:v.v.z))*(q.pos.z-cam.z))/Math.max(1,D);e.set(rpm,q.thr||0,1.15/(1+D*.10+D*D*.0009)*(inn===2?.55:1),clamp((inn===2?2600:11000)/(1+D*.025),700,11000),side(q,rt)*.85,clamp(343/(343+vr),.8,1.25))}
+    const L=others.map(q=>[q.pos.distanceTo(cam),q]).filter(q=>q[0]<190).sort((a,b)=>a[0]-b[0]).slice(0,2);for(const e of this.ot)if(e.v&&!L.some(q=>q[1]===e.v))e.v=null;for(const[,q]of L)if(!this.ot.some(e=>e.v===q)){const e=this.ot.find(e=>!e.v);if(e){e.v=q;e.use(q.key)}}
+    for(const e of this.ot){const q=e.v;if(!q){if(e.key)e.set({rpm:1500,red:7000,throttle:0,level:0},dt);continue}const D=q.pos.distanceTo(cam);let rpm=q.rpm;if(q.kin){const z=q.spec,ew=Math.abs(q.v.length())/z.R*z.fin*9.549;let g=0;while(g<z.gears.length-1&&ew*z.gears[g]>z.red*.88)g++;rpm=Math.max(1000,ew*z.gears[g])}
+      const vr=((q.v.x-(o.free?0:v.v.x))*(q.pos.x-cam.x)+(q.v.z-(o.free?0:v.v.z))*(q.pos.z-cam.z))/Math.max(1,D);e.set({rpm,red:q.spec.red,throttle:q.thr||0,boost:q.kin||q.boost===undefined?(q.thr||0)*clamp(rpm/q.spec.red*1.6-.4,0,1):q.boost,shifting:q.shiftT>0,level:1.15/(1+D*.10+D*D*.0009)*(inn===2?.55:1),tone:clamp((inn===2?2600:9000)/(1+D*.025),700,9000),pan:side(q,rt)*.85,pitch:clamp(343/(343+vr),.8,1.25)},dt)}
     let a=0,k=0;for(const w of v.wheels)if(w.on){const as=w.surf.asph||0;a+=(1-as)*(sp*.006+w.slip*.012);k+=as*clamp((w.slip-3)*.05,0,.3)}const gw_=this.gd.set(v,sp,this.gvol*1.25*far*(inn===2?.75:1),wx.wet);this.set(this.sk.g.gain,Math.min(k,.35)*far*(.4+this.gvol*1.2));this.set(this.wi.g.gain,Math.min(sp*sp*.0001,.2)*(inn===2?1.3:1)*far);this.set(this.rn.g.gain,wx.wet*(inn===2?.11:.07));
     if(gw_.dirt>.1&&sp>7&&R()<dt*Math.min(12,sp*.4))this.burst({f:300+R()*900,q:.7,g:(.06+R()**3*.5)*this.gvol*Math.min(1,a*2)*far,d:.025+R()*.045,a:.003})}
   thump(dv){if(!this.ctx||!this.on)return;const c=this.ctx,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain(),t=c.currentTime,k=clamp(dv*.07,.08,.9);s.buffer=this.nb;f.type='lowpass';f.frequency.setValueAtTime(900+dv*140,t);f.frequency.exponentialRampToValueAtTime(90,t+.3);g.gain.setValueAtTime(k*2.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.35);s.connect(f).connect(g).connect(this.out);s.start(t,Math.random(),.4)}

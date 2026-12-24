@@ -30,6 +30,12 @@ npm start
 
 Then open http://localhost:8080. Opening `index.html` straight from disk won't work, because browsers block modules there.
 
+## Radio
+
+Seventeen songs play in the car. On a controller, D-pad **up** turns the radio on or off, **right** skips and **left** restarts the song (press it twice for the one before). On a keyboard use `P`, `]` and `[`. On a phone it is in the pause menu. Volume is under Options, Sound.
+
+To add a song, put the mp3 in `audio/radio/` and add a line to `js/songs.js`.
+
 ## Multiplayer
 
 Up to six players. Choose Multiplayer, then **Host a lobby**, and share the four-character code or the invite link. Friends can also find you under **Browse lobbies**, unless you set the lobby to code only. If the host leaves, someone else takes over.
@@ -78,8 +84,11 @@ Touch controls appear on phones and tablets.
 | `js/shapes.js`, `js/body.js`, `js/cars.js` | Car design sheets, body surfaces, assembly and damage |
 | `js/liveries.js`, `js/specs.js` | Paint schemes, car data |
 | `js/gfx.js`, `js/fx.js` | Rendering, dust, sound mixing |
-| `js/engine.js`, `js/ground.js` | Engine and surface sounds |
+| `js/enginedsp.js` | Engine sound: every cylinder, pipe, turbo and pop. `FEEL` sets the balance of the layers, `CARS` the engines |
+| `js/engineaudio.js` | Feeds the engine sound from the physics |
+| `js/ground.js` | Surface sounds |
 | `js/race.js`, `js/net.js`, `js/invite.js` | Races and AI, multiplayer, race invites |
+| `js/radio.js`, `js/songs.js` | The radio and its playlist |
 | `js/p2p.js` | Lobbies over direct browser connections, with PeerJS |
 | `js/traffic.js`, `js/civcars.js` | Highway traffic, civilian car designs |
 | `js/view.js` | Turns the page to landscape on phones |
@@ -94,6 +103,7 @@ Run `npm install` first. The lobby, race and car-sheet scripts also need Chrome;
 | `npm run test:handling` | Braking, cornering and slide tests for the physics |
 | `npm run test:races` | AI drivers on random stages |
 | `npm run test:lobby` | Four separate browsers hosting, browsing, joining and racing over real connections |
+| `npm run test:radio` | Radio buttons, tips and song changes |
 | `npm run test:rooms` | Connection stress test: crashes, hand-overs and split rooms |
 | `node tests/lobby.mjs` | The same lobbies on a stand-in for Claude's rooms |
 | `node tests/traffic.mjs`, `node tests/roam.mjs`, `node tests/avoid.mjs` | Highway traffic, roaming cars, and how well they avoid you |

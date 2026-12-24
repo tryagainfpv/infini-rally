@@ -1,0 +1,25 @@
+// The radio on a controller, a keyboard and a phone: buttons, tips, song changes, and how loud it is beside the engine
+import {b,srv,boot} from './common.mjs';let bad=0;const ok=(n,c,x)=>{if(!c)bad++;console.log(c?'ok  ':'FAIL',n,x===undefined?'':JSON.stringify(x))};
+const out=new URL('./out/',import.meta.url).pathname,w=ms=>new Promise(r=>setTimeout(r,ms));
+const init=`window.PAD={connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({value:0}))};if(!window.NOPAD)navigator.getGamepads=()=>[window.PAD]`;
+const p=await boot(1280,720,init);p.on('pageerror',e=>{bad++;console.log('ERR',e.message)});
+const loop=q=>q.evaluate(()=>{let l=performance.now();setInterval(()=>{const t=performance.now();G.step(Math.min(.05,(t-l)/1000),t);l=t},30)});
+const press=async i=>{await p.evaluate(i=>PAD.buttons[i].value=1,i);await w(160);await p.evaluate(i=>PAD.buttons[i].value=0,i);await w(160)};
+const st=q=>q.evaluate(()=>{const r=G.radio,t=id=>{const e=document.getElementById(id);return e.classList.contains('hide')?'':e.innerText.replace(/\s+/g,' ').trim()};return{on:r.on,i:r.i,at:+r.at.toFixed(1),wait:r.wait,src:!!r.src,tip:t('rtip'),now:t('rnow')}});
+const until=async(q,f,ms=20000)=>{const t=Date.now();for(;;){const s=await st(q);if(f(s))return s;if(Date.now()-t>ms)return null;await w(100)}};
+const pic=async(q,n)=>{await q.evaluate(()=>draw());await q.screenshot({path:out+n+'.png',timeout:90000})};
+await p.click('#h1');await p.click('#s1');await loop(p);await w(500);let s=await st(p);ok('tip on entering a game',s.tip==='Press up for music'&&!s.on,s.tip);await pic(p,'radio-1');
+await press(12);s=await until(p,s=>s.src);ok('up turns it on',s&&s.on,s);ok('second tip',/^Skip with left or right$/.test(s.tip),s.tip);await pic(p,'radio-2');
+const rms=()=>p.evaluate(async()=>{const c=G.snd.ctx,A=n=>{const a=c.createAnalyser();a.fftSize=32768;n.connect(a);return a},a=A(G.radio.out),e=A(G.snd.out);PAD.buttons[7].value=1;await new Promise(r=>setTimeout(r,4500));const L=a=>{const d=new Float32Array(32768);a.getFloatTimeDomainData(d);return+(10*Math.log10(d.reduce((s,x)=>s+x*x,0)/32768)).toFixed(1)};const o={radio:[],engine:[],kmh:0};for(let i=0;i<5;i++){o.radio.push(L(a));o.engine.push(L(e));await new Promise(r=>setTimeout(r,500))}o.kmh=Math.round(G.me.v.length()*3.6);PAD.buttons[7].value=0;return o});
+console.log('    radio beside the engine',JSON.stringify(await rms()));
+await press(15);s=await until(p,s=>s.i===1&&s.src);ok('right skips',!!s,s?.now);await w(3500);await press(14);s=await until(p,s=>s.src&&s.at<2);ok('left goes to the start',s?.i===1,s?.at);await press(14);s=await until(p,s=>s.i===0&&s.src);ok('left again goes to the one before',!!s,s?.now);
+await press(13);await w(300);ok('down does nothing',(await st(p)).src);
+await press(15);await press(15);await press(15);s=await until(p,s=>s.src&&s.i===3);ok('three quick skips land right',!!s,s?.now);
+await p.evaluate(()=>{const r=G.radio;r.begin(r.buf.b.duration-.4)});s=await until(p,s=>s.i===4&&s.src);ok('next song follows by itself',!!s,s?.now);
+await p.evaluate(()=>G.setMode('pause'));await w(200);const f=await st(p);await press(12);ok('D-pad still works the menu when paused',(await st(p)).on===f.on);await p.evaluate(()=>G.setMode('drive'));
+await press(12);s=await st(p);ok('up turns it off',!s.on&&!s.src,s.now);const at=s.at;await press(12);s=await until(p,s=>s.src);ok('and back on where it was',Math.abs(s.at-at)<3,[at,s.at]);
+ok('every song unpacks',(await p.evaluate(async()=>{const{SONGS}=await import('/js/songs.js');const o=[];for(const[f]of SONGS){const b=await G.snd.ctx.decodeAudioData(await(await fetch('./audio/radio/'+f)).arrayBuffer());o.push(Math.round(b.duration))}return o})).every(x=>x>60));
+await p.close();
+const k=await boot(1280,720,'navigator.getGamepads=()=>[]');k.on('pageerror',e=>{bad++;console.log('ERR',e.message)});await k.click('#h1');await k.click('#s1');await loop(k);await w(500);s=await st(k);ok('keyboard tip',s.tip==='P Press P for music',s.tip);await k.keyboard.press('p');s=await until(k,s=>s.src);ok('P turns it on',!!s,s?.tip);await k.keyboard.press(']');s=await until(k,s=>s.i===1&&s.src);ok('] skips',!!s);await k.close();
+const m=await boot(844,390,'navigator.getGamepads=()=>[]',{hasTouch:true,isMobile:true});await m.evaluate(()=>{document.getElementById('h1').click();document.getElementById('s1').click()});await loop(m);await w(500);s=await st(m);ok('phone tip',/Pause/.test(s.tip),s.tip);await pic(m,'radio-3');await m.evaluate(()=>{G.act('Escape');document.getElementById('pr1').click()});s=await until(m,s=>s.src);ok('phone: on from the pause menu',!!s);await pic(m,'radio-4');
+console.log(bad?bad+' failed':'all passed');await b.close();srv.close();process.exit(bad?1:0);

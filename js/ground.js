@@ -1,5 +1,5 @@
 // Ground sounds. One seamless loop per surface, built from many small events instead of one noise filter.
-import {SR} from './engine.js';
+const SR=32000;
 const rnd=s=>()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 export function groundLoop(kind,sec=2.6){
   const n=Math.round(SR*sec),y=new Float32Array(n),R=rnd(kind.length*977+kind.charCodeAt(0));
