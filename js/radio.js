@@ -5,6 +5,7 @@ const $=id=>document.getElementById(id);
 export class Radio{
   constructor(snd,save,store){this.snd=snd;this.save=save;this.store=store;this.on=false;this.i=0;this.raw=new Map;this.turn=0;this.told=false;this.cardT=0;this.bad=0;
     const k=SONGS.findIndex(s=>s[0]===save.song);this.i=k<0?0:k}
+  tune(){if(this.on)this.toggle();const k=SONGS.findIndex(s=>s[0]===this.save.song);this.i=k<0?0:k;this.pos=0}
   get title(){return SONGS[this.i][1]}
   // ---- sound path: one gain per song, then the radio's own volume
   graph(){const c=this.snd.ctx;if(!c)return false;if(this.c===c)return true;this.c=c;const g=v=>{const n=c.createGain();n.gain.value=v;return n};

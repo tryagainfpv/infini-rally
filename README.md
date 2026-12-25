@@ -96,6 +96,7 @@ Touch controls appear on phones and tablets.
 | `js/view.js` | Turns the page to landscape on phones |
 | `js/roam.js` | Rally cars wandering the lanes |
 | `js/secret.js` | The seven barn finds: shapes, paint and special parts |
+| `js/tutorial.js`, `js/hostlines.js` | The opening for a new driver: drone shots, lessons, first race, car meet. The words the radio says are in `hostlines.js` |
 | `js/replay.js`, `js/fpv.js` | Replays and their cameras, and the planned FPV drone flight |
 
 ## Tools and tests
