@@ -11,11 +11,11 @@ export const TIMES={
   Night:{el:.72,az:2.6,sun:[.20,.25,.40],amb:[.15,.19,.31],fog:[.075,.105,.175],top:[.025,.045,.11],hor:[.11,.16,.26],den:.0008},
   Dusk:{el:.24,az:-1.9,sun:[1.1,.74,.48],amb:[.46,.45,.62],fog:[.90,.68,.56],top:[.30,.36,.62],hor:[1.0,.72,.50],den:.0007}
 };
-export const U={uSun:{value:new V3(0,1,0)},uSunC:{value:new V3(1,1,1)},uAmb:{value:new V3(.5,.5,.5)},uFogC:{value:new V3(.7,.8,.9)},uFogD:{value:.0005},uTop:{value:new V3},uHor:{value:new V3},uTime:{value:0},uEye:{value:new V3},uFoc:{value:new V2},
+export const U={uSun:{value:new V3(0,1,0)},uSunC:{value:new V3(1,1,1)},uAmb:{value:new V3(.5,.5,.5)},uFogC:{value:new V3(.7,.8,.9)},uFogD:{value:.0005},uEdge:{value:0},uTop:{value:new V3},uHor:{value:new V3},uTime:{value:0},uEye:{value:new V3},uFoc:{value:new V2},
   uSh:{value:null},uShM:{value:new THREE.Matrix4},uH:{value:null},uRoad:{value:null},uNorm:{value:null},uDet:{value:null},uRel:{value:null},uTrk:{value:null},uShR:{value:60},uWet:{value:0},uNight:{value:0},uHk:{value:0},uHn:{value:0},uHp:{value:Array.from({length:6},()=>new THREE.Vector4)},uHd:{value:Array.from({length:6},()=>new V3)}};
 export const COMMON=`
 precision highp float;precision highp sampler2D;
-uniform vec3 uSun,uSunC,uAmb,uFogC,uEye,uTop,uHor;uniform float uFogD,uTime,uShR,uWet,uNight,uHk;uniform int uHn;uniform vec4 uHp[6];uniform vec3 uHd[6];uniform sampler2D uSh;uniform mat4 uShM;
+uniform vec3 uSun,uSunC,uAmb,uFogC,uEye,uTop,uHor;uniform float uEdge,uFogD,uTime,uShR,uWet,uNight,uHk;uniform int uHn;uniform vec4 uHp[6];uniform vec3 uHd[6];uniform sampler2D uSh;uniform mat4 uShM;
 float shadowAt(vec3 p,vec3 n){vec4 s=uShM*vec4(p+n*.06,1.);vec3 c=s.xyz*.5+.5;if(c.x<.01||c.y<.01||c.x>.99||c.y>.99||c.z>1.)return 1.;c.z-=.0009;vec2 t=1./vec2(textureSize(uSh,0));float r=0.;
  vec2 f=fract(c.xy/t-.5);vec2 b=(floor(c.xy/t-.5)+.5)*t;
  float a0=step(c.z,texture(uSh,b).r),a1=step(c.z,texture(uSh,b+vec2(t.x,0)).r),a2=step(c.z,texture(uSh,b+vec2(0,t.y)).r),a3=step(c.z,texture(uSh,b+t).r);
@@ -23,7 +23,7 @@ float shadowAt(vec3 p,vec3 n){vec4 s=uShM*vec4(p+n*.06,1.);vec3 c=s.xyz*.5+.5;if
 vec3 cel(vec3 alb,vec3 n,float sh){float d=dot(n,uSun);float l=smoothstep(.0,.05,d)*.6+smoothstep(.33,.4,d)*.4;l*=sh;return alb*(uAmb*(.86+.14*n.y)+uSunC*l*.62);}
 // headlights: every surface colour passes through here, so the beams are applied here in soft cel steps
 vec3 fog(vec3 c,vec3 p){if(uHn>0){float L=0.;for(int i=0;i<6;i++){if(i>=uHn)break;vec3 q=p-uHp[i].xyz;float d=length(q);if(d<uHp[i].w&&d>.05){float a=dot(q/d,uHd[i]);L+=(smoothstep(.60,.72,a)*.34+smoothstep(.90,.94,a)*.66)*(1.-smoothstep(.12,1.,d/uHp[i].w));}}L=min(L,1.15);L=mix(L,floor(L*5.+.6)*.2,.55);c*=1.+L*uHk*vec3(1.3,1.08,.70);}
- vec3 v=p-uEye;float d=length(v);float f=1.-exp(-pow(d*uFogD,1.35));float s=pow(max(dot(v/d,uSun),0.),6.);return mix(c,mix(uFogC,uSunC,s*.3),clamp(f,0.,1.));}
+ vec3 v=p-uEye;float d=length(v);float f=1.-exp(-pow(d*uFogD,1.35));f=max(f,uEdge*smoothstep(1330.,1530.,max(abs(p.x),abs(p.z))));float s=pow(max(dot(v/d,uSun),0.),6.);return mix(c,mix(uFogC,uSunC,s*.3),clamp(f,0.,1.));}
 float h12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 `;
 export const GROUND=`
@@ -179,8 +179,8 @@ void main(){float c=cos(iM.x),s=sin(iM.x);mat3 R=mat3(c,0.,-s,0.,1.,0.,s,0.,c);v
     const rm=mat(`attribute vec4 iP;attribute vec3 iM;varying vec3 vP,vN,vL;varying float vT;void main(){float c=cos(iM.x),s=sin(iM.x);mat3 R=mat3(c,0.,-s,0.,1.,0.,s,0.,c);vec3 k=vec3(1.,.75+.5*iM.y,.8+.35*fract(iM.y*7.));vP=iP.xyz+R*(position*k)*iP.w;vN=R*normalize(normal/k);vL=position*iP.w;vT=iM.y;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
       `uniform sampler2D uDet;varying vec3 vP,vN,vL;varying float vT;void main(){vec3 n=normalize(vN);float d=floor(texture(uDet,(vL.xy+vL.zz)/3.1).b*4.+.5)*.25;vec3 c=mix(vec3(.60,.57,.52),vec3(.50,.51,.53),vT)*(.72+.5*d);c=mix(c,vec3(.40,.46,.22),smoothstep(.62,.8,n.y+d*.2)*step(.35,vT)*.8);gl_FragColor=vec4(fog(cel(c,n,shadowAt(vP,n)),vP),.9);}`);
     this.rk=new THREE.Mesh(g,rm);this.rk.frustumCulled=false;this.scene.add(this.rk);this.caster(this.rk);this.tp=null}
-  updateTrees(x,z){if(this.tp&&Math.hypot(x-this.tp[0],z-this.tp[1])<9&&this.tq===this.q)return;this.tp=[x,z];this.tq=this.q;
-    const T=W.trees,R0=[35,60,85][this.q]**2,R1=[130,220,400][this.q]**2,R2=[620,1000,1700][this.q],c=this.tl.map(()=>0);
+  updateTrees(x,z,up=0){const hi=up>420;if(hi!==this.thi){this.thi=hi;this.tp=null}if(this.tp&&Math.hypot(x-this.tp[0],z-this.tp[1])<9&&this.tq===this.q)return;this.tp=[x,z];this.tq=this.q;
+    const T=W.trees,R0=hi?0:[35,60,85][this.q]**2,R1=hi?0:[130,220,400][this.q]**2,R2=hi?2600:[620,1000,1700][this.q],c=this.tl.map(()=>0);
     const i0=Math.max(0,Math.floor((x-R2+HALF)/T.TC)),i1=Math.min(T.tn-1,Math.floor((x+R2+HALF)/T.TC)),j0=Math.max(0,Math.floor((z-R2+HALF)/T.TC)),j1=Math.min(T.tn-1,Math.floor((z+R2+HALF)/T.TC));
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const k=j*T.tn+i,cx=(i+.5)*T.TC-HALF-x,cz=(j+.5)*T.TC-HALF-z,far=Math.hypot(cx,cz);if(far>R2+45)continue;const stepN=far>950?2:1;
       for(let q=T.start[k];q<T.start[k+1];q+=stepN){const dx=T.x[q]-x,dz=T.z[q]-z,d=dx*dx+dz*dz,y=T.t[q],l=y===3?(d<R0*.8?0:d<R1*.5?1:9):d<R0?0:d<R1?1:2;if(l>8)continue;const b=this.tl[l*4+y],n=c[l*4+y];if(n>=b.cap)continue;const P=b.p.array,M=b.q.array;P[n*4]=T.x[q];P[n*4+1]=T.y[q];P[n*4+2]=T.z[q];P[n*4+3]=T.s[q];M[n*3]=T.r[q];M[n*3+1]=T.t[q];M[n*3+2]=T.c[q];c[l*4+y]++}}
@@ -279,7 +279,7 @@ void main(){vec4 c=texture2D(tC,u);float z=iz(vec2(0.)),l=iz(vec2(-1.,0.)),r=iz(
     const me=new THREE.Mesh(g,this.pm);me.frustumCulled=false;this.ps=new THREE.Scene;this.ps.add(me)}
   resize(w,h,dpr){this.w=w;this.h=h;this.dpr=dpr;this.r.setPixelRatio(1);const k=dpr*this.scale,W1=Math.max(2,Math.round(w*k)),H1=Math.max(2,Math.round(h*k));this.r.setSize(W1,H1,false);this.rt.setSize(W1,H1);this.pm.uniforms.px.value.set(1/W1,1/H1);this.pm.uniforms.uW.value=Math.max(1,H1/1000);this.cam.aspect=w/h;this.cam.updateProjectionMatrix()}
   render(fx,fz){
-    const c=this.cam;this.r.info.reset();c.updateMatrixWorld();updateTowns(this,c.position.x,c.position.z,1/60);U.uEye.value.copy(c.position);this.updateTerrain(lerp(fx,c.position.x,.35),lerp(fz,c.position.z,.35));this.updateTrees(c.position.x,c.position.z);this.syncTracks(U.uFoc.value.x,U.uFoc.value.y);
+    const c=this.cam;this.r.info.reset();c.updateMatrixWorld();updateTowns(this,c.position.x,c.position.z,1/60);U.uEye.value.copy(c.position);this.updateTerrain(lerp(fx,c.position.x,.35),lerp(fz,c.position.z,.35));this.updateTrees(c.position.x,c.position.z,c.position.y);this.syncTracks(U.uFoc.value.x,U.uFoc.value.y);
     // sun shadow, snapped to texels
     const s=this.shC,R=U.uShR.value=[38,55,68][this.q],sun=U.uSun.value,dir=c.getWorldDirection(new V3),cx=c.position.x+dir.x*R*.55,cz=c.position.z+dir.z*R*.55,cy=heightBase(cx,cz);s.left=s.bottom=-R;s.right=s.top=R;s.up.set(0,1,0);s.position.set(cx,cy,cz).addScaledVector(sun,200);s.lookAt(cx,cy,cz);s.updateMatrixWorld();s.updateProjectionMatrix();
     const tx=2*R/this.shS,o=new V3().applyMatrix4(s.matrixWorldInverse),dx=o.x%tx,dy=o.y%tx,rt=new V3().setFromMatrixColumn(s.matrixWorld,0),up=new V3().setFromMatrixColumn(s.matrixWorld,1);s.position.addScaledVector(rt,dx).addScaledVector(up,dy);s.updateMatrixWorld();U.uShM.value.multiplyMatrices(s.projectionMatrix,s.matrixWorldInverse);

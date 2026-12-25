@@ -1,0 +1,24 @@
+// Leaving the road in a race: a slide is forgiven, cutting across country is warned about and then undone
+import {b,srv,boot} from './common.mjs';let bad=0;const ok=(n,c,x)=>{if(!c)bad++;console.log(c?'ok  ':'FAIL',n,x===undefined?'':JSON.stringify(x))},out=new URL('./out/',import.meta.url).pathname;
+const p=await boot(1100,620);p.on('pageerror',e=>{bad++;console.log('ERR',e.message,e.stack?.split('\n')[1])});const R=(f,a)=>p.evaluate(f,a);
+await R(()=>{G.save.traf=0;G.save.npc=0;document.getElementById('h1').click();document.getElementById('s1').click();window.go=(s,f)=>{const r=G.gfx.render;G.gfx.render=()=>G.gfx.cam.updateMatrixWorld();let t=performance.now();for(let i=0;i<s*30;i++){t+=33.3;if(f&&f(i/30)===false)break;G.step(1/30,t)}G.gfx.render=r};
+ window.race=(cps,loop)=>{G.startRace({cps,loop:!!loop,laps:1,fill:false,skill:.9});go(6);const e=G.race.entries.find(q=>q.me);window.E=e;return e};
+ // slide the car sideways to d metres from the middle of the road, at route point i
+ window.put=(i,d,v=0)=>{const P=G.race.route.pts,a=P[i],b=P[i+1],y=Math.atan2(b[0]-a[0],b[1]-a[1]);G.me.reset(a[0]+Math.cos(y)*d,a[1]-Math.sin(y)*d,y);G.me.v.set(Math.sin(y)*v,0,Math.cos(y)*v);E.i=i};
+ window.warn=()=>!document.getElementById('leave').classList.contains('hide');
+ const W=G.W;window.edge=W.edges.filter(e=>!e.site&&e.len>600&&!(e.asph|0)).sort((a,b)=>b.len-a.len)[0];const P=edge.pts;race([[P[3][0],P[3][1]],[P[P.length-4][0],P[P.length-4][1]]])});
+ok('racing, and no warning on the road',await R(()=>{put(20,0);go(1);return G.race.state==='run'&&!warn()}));
+ok('a slide 12 m wide is forgiven',await R(()=>{put(20,12);let w=0;go(8,()=>{if(warn())w=1});return!w&&E.off>9}),await R(()=>E.off));
+const r1=await R(()=>{put(24,0);go(.3);const s=E.i;put(24,30);let first=null,back=null;go(12,t=>{if(warn()&&first==null)first=t;if(first!=null&&E.off<3&&back==null){back=t;return false}});return{s,first,back,i:E.i,off:E.off,v:G.me.v.length(),txt:document.getElementById('sub').textContent}});ok('30 m out: warned at once, put back about five seconds later where it left',r1.first<.3&&r1.back>4.4&&r1.back<5.6&&Math.abs(r1.i-r1.s)<4&&r1.off<3,r1);
+await R(()=>{put(24,0);go(.5);put(24,28);go(1.6)});ok('the warning shows',await R(()=>warn()));await R(()=>draw());await p.screenshot({path:out+'leash.png'});
+ok('turning back in time clears it',await R(()=>{put(25,4);go(.3);const w=warn();go(5);return!w&&!warn()}));
+const r2=await R(()=>{put(24,0);go(.3);put(24,90);let t0=null;let w=0;go(8,t=>{if(warn())w=1;if(w&&E.off<3){t0=t;return false}});return t0});ok('far out, it is quicker',r2>1&&r2<4,r2);
+// the cheat: straight across the country to the finish
+const r3=await R(()=>{put(10,0);go(.3);const f=G.race.route.pts.at(-1);let most=0;const n0=E.next;let backs=0,was=0;go(40,()=>{const m=G.me,d=Math.hypot(f[0]-m.pos.x,f[1]-m.pos.z);const h=E.off>3||1;m.pos.x+=(f[0]-m.pos.x)/d*1.2;m.pos.z+=(f[1]-m.pos.z)/d*1.2;const o=E.off;if(was>15&&o<4)backs++;was=o;if(E.fin!=null)return false});return{fin:E.fin,next:E.next-n0,backs,len:G.race.route.len|0,direct:Math.hypot(G.race.route.pts[10][0]-f[0],G.race.route.pts[10][1]-f[1])|0}});ok('driving straight to the finish does not finish the race',r3.fin==null&&r3.next===0&&r3.backs>0,r3);
+// hopping from one leg of the road to a later one that runs close by
+const r4=await R(()=>{const W=G.W;let hit=null;for(const e of W.edges){if(e.site||e.len<500)continue;const q=e.pts;for(let i=10;i<q.length-40&&!hit;i++)for(let j=i+50;j<q.length-10;j++){const d=Math.hypot(q[i][0]-q[j][0],q[i][1]-q[j][1]);if(d<34&&d>22){hit={e,i,j,d};break}}if(hit)break}if(!hit)return{none:1};const q=hit.e.pts;race([[q[2][0],q[2][1]],[q[q.length-3][0],q[q.length-3][1]]]);const P=G.race.route.pts,near=k=>P.reduce((m,p,n)=>Math.hypot(p[0]-q[k][0],p[1]-q[k][1])<Math.hypot(P[m][0]-q[k][0],P[m][1]-q[k][1])?n:m,0);const a=near(hit.i),c=near(hit.j);put(a,0);go(.3);const m=G.me,T=P[c];let n=0;go(9,t=>{const d=Math.hypot(T[0]-m.pos.x,T[1]-m.pos.z);if(d>2&&n<60){m.pos.x+=(T[0]-m.pos.x)/d*.6;m.pos.z+=(T[1]-m.pos.z)/d*.6;n++}});return{from:a,to:c,gap:hit.d,at:E.i}});ok('skipping to a later leg is undone',r4.none||Math.abs(r4.at-r4.from)<40&&Math.abs(r4.at-r4.to)>15,r4);
+// rewinding out of it
+ok('rewinding clears the count',await R(()=>{put(30,0);go(2);put(30,26);go(2);const w=warn();G.keys.add('rw');go(2.2);G.keys.delete('rw');go(.4);return w&&!warn()}));
+// the drivers of the computer never trip it, and a clean AI run in our car does not either
+const r5=await R(()=>{G.setMode('pause');G.endRace?.();const P=edge.pts;G.auto=true;race([[P[3][0],P[3][1]],[P[P.length-4][0],P[P.length-4][1]]]);let w=0;go(150,()=>{if(warn())w++;if(E.fin!=null)return false});G.auto=false;return{w,fin:E.fin}});ok('a clean run is never bothered',r5.w===0&&r5.fin>0,r5);
+console.log(bad?bad+' failed':'all passed');await b.close();srv.close();process.exit(bad?1:0);

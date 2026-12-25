@@ -90,6 +90,7 @@ Touch controls appear on phones and tablets.
 | `js/tyredsp.js`, `js/tyreaudio.js` | Tyre squeal on tarmac, in layers, one voice per wheel, and its link to the physics |
 | `js/ground.js` | Surface sounds |
 | `js/race.js`, `js/net.js`, `js/invite.js` | Races and AI, multiplayer, race invites |
+| `js/leash.js` | Leaving the road in a race: the warning, the countdown, and the way back |
 | `js/radio.js`, `js/songs.js` | The radio and its playlist |
 | `js/p2p.js` | Lobbies over direct browser connections, with PeerJS |
 | `js/traffic.js`, `js/civcars.js` | Highway traffic, civilian car designs |

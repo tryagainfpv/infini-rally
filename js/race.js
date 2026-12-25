@@ -27,7 +27,8 @@ export class Race{
   update(dt,onCp){this.t+=dt;if(this.state==='count'&&this.t>=0)this.state='run';const r=this.route;
     for(const e of this.entries){const v=e.veh;if(!v)continue;locate(r,e,v.pos.x,v.pos.z);const lap=Math.floor((e.next-1)/(this.nCp-1));
       let s=r.s[e.i];if(r.loop){const a=r.s[r.cp[(e.next-1)%(this.nCp-1)]];if(s<a-60)s+=0;if(e.next%(this.nCp-1)===1&&s>r.len*.75)s-=r.len}e.prog=e.fin!=null?1e7-e.fin:lap*r.len+s;
-      if(this.state==='run'&&e.fin==null&&!e.remote){const p=this.cpPos(e.next);if(Math.hypot(p[0]-v.pos.x,p[1]-v.pos.z)<11){e.cpT.push(this.t);e.next++;if(r.loop){const c=r.cp[((e.next-2)%(this.nCp-1))+1];e.i=c>=r.pts.length-1?0:c}if(e.next>this.total)e.fin=this.t;onCp&&onCp(e)}}}
+      if(this.state==='run'&&e.fin==null&&!e.remote){const p=this.cpPos(e.next);if(Math.hypot(p[0]-v.pos.x,p[1]-v.pos.z)<11&&(e.off<14||!e.me)){ // it only counts if you came by road
+        e.cpT.push(this.t);e.next++;if(r.loop){const c=r.cp[((e.next-2)%(this.nCp-1))+1];e.i=c>=r.pts.length-1?0:c}if(e.next>this.total)e.fin=this.t;onCp&&onCp(e)}}}
     this.order=this.entries.slice().sort((a,b)=>b.prog-a.prog)}
 }
 export function aiDrive(v,e,race,dt,hx){

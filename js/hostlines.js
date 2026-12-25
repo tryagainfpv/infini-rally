@@ -1,133 +1,33 @@
-// Offsets into audio/host.mp3, the voice on the radio in the tutorial: [start, length, words]. Recorded with the open Kokoro voice model.
+// Offsets into audio/host.mp3, the voice on the radio in the tutorial: [start, length, words]. Recorded with the open Pocket TTS voice model.
 export const HOST={
- "w1": [
- 0.0,
- 1.525,
- "Welcome to Infina."
- ],
- "w2": [
- 1.675,
- 7.612,
- "This is an open landscape, built for rally drivers. If you want to make it here, there are some things you're going to need to know."
- ],
- "c1": [
- 9.437,
- 6.34,
- "First, the calls. In a race, your co-driver reads the road ahead for you. Left, or right, then a number."
- ],
- "c2": [
- 15.927,
- 4.938,
- "The number is how open the corner is. A six is almost straight. Stay flat."
- ],
- "c3": [
- 21.015,
- 3.341,
- "A three is a proper corner. Lift, or brake first."
- ],
- "c4": [
- 24.506,
- 3.821,
- "A one is very tight. And a hairpin turns you all the way around."
- ],
- "b1": [
- 28.476,
- 5.916,
- "Now, brakes. Do your braking in a straight line, before the corner. Try it now. Slow right down."
- ],
- "b2": [
- 34.543,
- 2.063,
- "Nice. Now get back on the gas."
- ],
- "h1": [
- 36.755,
- 8.208,
- "The handbrake locks the rear wheels, and swings the back of the car around. That's how you get through a hairpin. Turn, and give it a quick pull."
- ],
- "h2": [
- 45.114,
- 3.507,
- "There it is. Short pulls. Hold it too long, and you'll spin."
- ],
- "h3": [
- 48.771,
- 2.636,
- "No problem, you can try that one later."
- ],
- "s1": [
- 51.557,
- 4.039,
- "Good. Keep it on the road. This next bend catches everybody out."
- ],
- "s2": [
- 55.746,
- 1.015,
- "Whoa, whoa, whoa!"
- ],
- "r0": [
- 56.911,
- 3.518,
- "Ouch. Don't worry about it. Everybody bends one out here."
- ],
- "r1": [
- 60.579,
- 3.451,
- "And in Infina, you can take it back. Hold rewind."
- ],
- "r2": [
- 64.18,
- 3.479,
- "Okay, cool. That's far enough. It never happened. Off you go."
- ],
- "p1": [
- 67.809,
- 3.826,
- "You're getting the hang of this. So why don't you pick your first race?"
- ],
- "p2": [
- 71.785,
- 6.839,
- "There's a car meet at the abandoned racetrack. You have to go there anyway, so let's set up a race. Open your map."
- ],
- "m1": [
- 78.774,
- 7.052,
- "This is all of Infina. A race is just checkpoints on a road. Drop the first one where you are. That's your start."
- ],
- "m2": [
- 85.975,
- 3.004,
- "Now drop one at the racetrack. That's your finish."
- ],
- "m3": [
- 89.129,
- 3.386,
- "Good route. Now, how quick do you want the others to be?"
- ],
- "m4": [
- 92.665,
- 3.441,
- "And pick a time of day. Dusk always looks good out here."
- ],
- "m5": [
- 96.256,
- 3.893,
- "That's all there is to it. Start the race, and I'll see you at the meet."
- ],
- "o1": [
- 100.298,
- 1.862,
- "Let's stay on the highway for now."
- ],
- "e1": [
- 102.31,
- 2.323,
- "Look who made it. Park it with the others."
- ],
- "e2": [
- 104.783,
- 1.949,
- "Welcome to Infini-Rally."
- ]
- };
+ "w1":[0.0, 1.539, "Welcome to Infina!"],
+ "w2":[1.689, 6.98, "This is wide open country, built for rally drivers. And if you wanna make it out here, there's a few things you're gonna need to know."],
+ "c1":[8.819, 6.806, "So, first thing. Your co-driver's gonna call out every corner before you get there. You'll hear left or right, and then a number."],
+ "c2":[15.775, 2.949, "A big number's easy. A six? You barely even lift."],
+ "c3":[18.874, 5.444, "But the smaller the number, the tighter the corner. So when you hear a one, you'd better be slowing down!"],
+ "x1":[24.469, 3.623, "Okay, see that road on the right? That's us. Ease off, and take it."],
+ "x2":[28.242, 6.576, "There we go, now that's a rally road! Alright, listen up, there's a hairpin coming. I've marked it on your map."],
+ "b1":[34.968, 5.224, "A hairpin turns you all the way around, so you gotta get your braking done early, while you're still going straight."],
+ "h1":[40.342, 4.551, "Then you turn in, and give the handbrake a quick pull. That'll swing the back end right around."],
+ "b2":[45.043, 1.519, "Okay, brake! Brake now!"],
+ "h0":[46.712, 2.22, "Now turn, and pull that handbrake!"],
+ "h2":[49.082, 1.848, "Yes! That's how you do it!"],
+ "h3":[51.08, 2.566, "Okay, not bad! You'll get the hang of that handbrake."],
+ "s1":[53.796, 2.612, "Now watch yourself, it gets really slippery up here."],
+ "s2":[56.558, 1.605, "Whoa, whoa, whoa!"],
+ "r0":[58.313, 3.738, "Ouch! Hey, don't worry about it. Everybody bends one out here."],
+ "r1":[62.201, 3.853, "And here's the good part. In Infina, you can take it back. Just hold rewind."],
+ "r2":[66.203, 3.468, "Okay, cool, that's far enough! See? Never happened. Alright, off you go."],
+ "p1":[69.821, 3.495, "You know what? You're getting the hang of this. Why don't we set up your first race?"],
+ "p2":[73.466, 7.048, "There's a car meet tonight, over at the abandoned racetrack. We've gotta get there anyway, so we might as well race there! Open up your map."],
+ "m1":[80.663, 6.591, "Okay, so this is all of Infina. To make a race, you just drop checkpoints on the road. Put the first one right where you are. That's your start."],
+ "m2":[87.404, 2.699, "Now put one at the racetrack. That's your finish line."],
+ "m6":[90.253, 6.476, "And that's a race! You can drop as many checkpoints as you want along the way, too, if you want it to go somewhere special."],
+ "m7":[96.879, 5.531, "You can also make it a loop, and race laps. But tonight we're just trying to get there, so pick point to point."],
+ "m3":[102.56, 3.081, "Nice. So how fast do you want the other guys to be?"],
+ "m4":[105.791, 2.909, "And pick a time of day. Honestly? You can't beat dusk."],
+ "m5":[108.849, 3.185, "That's it, you're all set! Hit start, and I'll see you at the meet."],
+ "o1":[112.184, 2.836, "Hey, where are you going? The road's back that way!"],
+ "e1":[115.17, 2.483, "Hey, look who made it! Go on, grab a spot."],
+ "e2":[117.803, 1.796, "Welcome to Infini-Rally."]
+};
