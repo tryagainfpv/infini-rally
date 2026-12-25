@@ -15,8 +15,9 @@ function pace(r,loop){const n=r.pts.length,v=r.v=new Float32Array(n);
   r.crests=[];for(let i=6;i<n-6;i++){const h=j=>heightBase(...r.pts[j]),c=(h(i-4)+h(i+4)-2*h(i))/144;if(c<-.0062&&r.s[i]-(r.crests.at(-1)?.s??-99)>40)r.crests.push({s:r.s[i],c})}
   let as=0;for(const p of r.pts)as+=roadAsph(p[0],p[1])>.5?1:0;r.asph=as/n;return r}
 export function locate(r,st,x,z){ // track the closest route index, moving only a sensible distance per call
-  const n=r.pts.length;let b=st.i??0,bd=1e9;for(let q=-12;q<=26;q++){let j=(st.i??0)+q;if(r.loop)j=(j+n-1)%(n-1);else if(j<0||j>=n)continue;const p=r.pts[j],d=(p[0]-x)**2+(p[1]-z)**2;if(d<bd){bd=d;b=j}}
-  st.i=b;st.off=Math.sqrt(bd);return b}
+  const n=r.pts.length;let b=st.i??0,bd=1e9;for(let q=-12;q<=26;q++){let j=(st.i??0)+q;if(r.loop)j=(j+n-1)%(n-1);else if(j<0||j>=n)continue;const p=r.pts[j],d=(p[0]-x)**2+(p[1]-z)**2+(q<0?-.5*q:.15*q);if(d<bd){bd=d;b=j}}
+  // the small extra cost above settles ties where a stage comes back along the same road
+  const p=r.pts[b];st.i=b;st.off=Math.hypot(p[0]-x,p[1]-z);return b}
 export class Race{
   constructor(d,route){Object.assign(this,d);this.route=route;this.t=-COUNT;this.state='count';this.entries=[];this.nCp=route.cp.length;this.total=(route.loop?this.laps:1)*(this.nCp-1)}
   slot(i){ // grid boxes on the road, front row first

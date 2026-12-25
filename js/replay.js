@@ -2,7 +2,7 @@
 // drone, a high drone, and tripods beside the road with a wide or a long lens. Out on the open road it keeps the last three minutes.
 // Single player only.
 import * as THREE from 'three';
-import {groundHeight,WATER,forestAt,obstaclesNear} from './world.js';
+import {clearTo,groundHeight,WATER,forestAt,obstaclesNear} from './world.js';
 import {kinematic} from './physics.js';
 import {fly} from './fpv.js';
 import {clamp,lerp,sstep,wrapPi} from './util.js';
@@ -21,18 +21,19 @@ export class Replay{
     if(G.race){if(!R)return;if(R.race!==G.race){this.rec=null;return}t=R.race.t}
     else{if(G.mode!=='drive')return;const p=A.roam().pool;if(!R||!R.free||R.cars[0].veh!==A.me()||R.cars.length!==p.length+1)R=this.roam();R.clock+=dt;t=R.clock}
     // after a rewind, what no longer happened is cut away
-    let n=R.T.length;while(n&&R.T[n-1]>=t)n--;if(n<R.T.length){R.T.length=R.B.length=n;for(const k of R.C)k.length=n*N;R.tr.length=Math.ceil(n/3)}while(R.ev.length&&R.ev[R.ev.length-1].t>t)R.ev.pop();
+    this.trim(t);const n=R.T.length;
     if(t<-2.6||n&&t-R.T[n-1]<RATE-.001)return;if(R.race){const me=R.cars.find(k=>k.me);if(me.e.fin!=null&&t>me.e.fin+25||n>MAXT/RATE)return}
     if(n%3===0)R.tr.push(A.traf.save());R.T.push(t);R.B.push(A.broken.length);R.cars.forEach((k,i)=>{const v=k.veh,p=v.pos,q=v.q,w=v.v;R.C[i].push(p.x,p.y,p.z,q.x,q.y,q.z,q.w,w.x,w.y,w.z,v.st||0,v.thr||0,v.ctl.hand||0,v.rpm,v.boost||0,v.gear,v.shiftT>0?1:0,v.brk||0,v.wheels[2].slip||0,k.slot&&!k.slot.live?0:1)});
     if(!R.free)return;while(R.keys.length&&R.keys[R.keys.length-1].t>t)R.keys.pop();if(t-R.kt>20||t<R.kt){R.kt=t;const e=R.ev[R.ev.length-1];if(e&&e.t>R.ke){R.ke=t;R.keys.push({t,s:A.model().snap()})}}
     if(R.T.length>ROAM+CUT){R.T.splice(0,CUT);R.B.splice(0,CUT);R.tr.splice(0,CUT/3);for(const k of R.C)k.splice(0,CUT*N);let g=null;while(R.keys.length&&R.keys[0].t<=R.T[0])g=R.keys.shift();if(g){R.snap[0]=g.s;R.ev=R.ev.filter(e=>e.t>g.t)}}}
+  trim(t){const R=this.rec;let n=R.T.length;while(n&&R.T[n-1]>=t)n--;if(n<R.T.length){R.T.length=R.B.length=n;for(const k of R.C)k.length=n*N;R.tr.length=Math.ceil(n/3)}while(R.ev.length&&R.ev[R.ev.length-1].t>t)R.ev.pop()}
   hit(v,kind,args){const R=this.rec;if(!R||this.on)return;const i=R.free?(v===R.cars[0].veh?0:-1):R.cars.findIndex(k=>k.veh===v);if(i>=0)R.ev.push({t:R.free?R.clock:R.race.t,i,kind,args})}
   unwind(dt){if(this.rec?.free)this.rec.clock-=dt}
-  get ready(){return !!this.rec&&this.rec.T.length>60&&this.A.solo()}
+  get ready(){const R=this.rec;if(R&&!this.on)this.trim((R.free?R.clock:R.race.t)+1e-6);return !!R&&this.rec.T.length>60&&this.A.solo()}
   // ---------------------------------------------------------------- in and out
-  open(){if(!this.ready)return;const A=this.A,R=this.rec;this.on=true;A.G.replay=true;this.back=R.cars.map(k=>({s:k.veh.save(),kin:k.veh.kin,rpm:k.veh.rpm,hand:k.veh.ctl.hand,shiftT:k.veh.shiftT,snap:k.m.snap(),n:k.m.dents.slice()}));this.tb=A.traf.save();A.traf.held=true;this.fi=0;this.lines=null;this.list=A.broken.slice();this.f=R.cars.findIndex(k=>k.me);this.shot=0;this.speed=2;this.play=true;this.t=R.T[0];this.cam={};this.evn=0;this.wound(this.t);for(const k of R.cars){k.veh.kin=true;k.on=!k.slot}A.setMode('replay');this.wake();this.label()}
-  close(){if(!this.on)return;const A=this.A,R=this.rec;this.on=false;A.G.replay=false;R.cars.forEach((k,i)=>{const s=this.back[i],v=k.veh;v.load(s.s);v.kin=s.kin;v.rpm=s.rpm;v.ctl.hand=s.hand;v.shiftT=s.shiftT;v.pp=v.pq=null;if(k.slot)k.m.root.visible=k.slot.live;for(const w of v.wheels)w.last=null;k.m.restore(s.snap);k.m.dents=s.n;k.m.interior(false)});this.scenery(this.list.length,true);A.traf.held=false;A.traf.load(this.tb);A.interior();A.setMode(R.free?'pause':'res')}
-  wound(t){const R=this.rec;R.cars.forEach((k,i)=>{if(!k.slot)k.m.restore(R.snap[i]||null)});this.evn=0;this.events(t,true)}
+  open(){if(!this.ready)return;const A=this.A,R=this.rec;this.on=true;this.scrub=0;this.pw=false;this.dn=A.fx.dn;A.G.replay=true;this.back=R.cars.map(k=>({s:k.veh.save(),kin:k.veh.kin,rpm:k.veh.rpm,hand:k.veh.ctl.hand,shiftT:k.veh.shiftT,snap:k.m.snap(),n:k.m.dents.slice()}));this.tb=A.traf.save();A.traf.held=true;this.fi=0;this.lines=null;this.list=A.broken.slice();this.f=R.cars.findIndex(k=>k.me);this.shot=0;this.speed=2;this.play=true;this.t=R.T[0];this.cam={};this.evn=0;this.wound(this.t);for(const k of R.cars){k.veh.kin=true;k.on=!k.slot}A.setMode('replay');this.wake();this.label()}
+  close(){if(!this.on)return;const A=this.A,R=this.rec;this.on=false;this.scrub=0;this.pw=false;A.fx.recall(this.dn);A.G.replay=false;R.cars.forEach((k,i)=>{const s=this.back[i],v=k.veh;v.load(s.s);v.kin=s.kin;v.rpm=s.rpm;v.ctl.hand=s.hand;v.shiftT=s.shiftT;v.pp=v.pq=null;if(k.slot)k.m.root.visible=k.slot.live;for(const w of v.wheels)w.last=null;k.m.restore(s.snap);k.m.dents=s.n;k.m.interior(false)});this.scenery(this.list.length,true);A.traf.held=false;A.traf.load(this.tb);A.interior();A.setMode(R.free?'pause':'res')}
+  wound(t){const R=this.rec;this.A.fx.recall(this.dn);R.cars.forEach((k,i)=>{if(!k.slot)k.m.restore(R.snap[i]||null)});this.evn=0;this.events(t,true)}
   events(t,quiet){const R=this.rec;while(this.evn<R.ev.length&&R.ev[this.evn].t<=t){const e=R.ev[this.evn++],k=R.cars[e.i];if(e.kind==='fix')k.m.restore(null);else if(e.kind==='dent')k.m.dent(...e.args);else if(e.kind==='loose'){for(const p of k.m.loosen(...e.args))if(!quiet)this.A.fx.loose(p,k.m,k.veh)}else if(!quiet){this.A.fx.impact({...e.args,p:c.set(...e.args.p)},k.veh);if(e.i===this.f)this.A.snd.thump(e.args.dv)}}}
   scenery(n,quiet){const A=this.A,B=A.broken;if(n<B.length)A.mendTo(n);while(B.length<n){const x=this.list[B.length];x.o.gone=true;B.push(x)}A.wreckage(quiet)}
   // ---------------------------------------------------------------- playback
@@ -53,7 +54,7 @@ export class Replay{
     this.cv=this.cv||new V3;if(this.lp&&!fresh&&live>0)this.cv.lerp(c.copy(cam.position).sub(this.lp).divideScalar(live).clampLength(0,90),.3);else this.cv.set(0,0,0);this.lp=(this.lp||new V3).copy(cam.position)}
   over(p,h){const g=Math.max(groundHeight(p.x,p.z),WATER)+h;if(p.y<g)p.y=g}
   chase(k,dt,rt,F,s,Q,cam){const v=F.veh,L=s.zF-s.zR,sp=v.v.length(),vy=sp>3?Math.atan2(v.v.x,v.v.z):v.yaw,ty=v.yaw+wrapPi(vy-v.yaw)*(Math.cos(vy-v.yaw)>0?.6:0);if(Q.new){Q.y=ty;Q.h=null}Q.y+=wrapPi(ty-Q.y)*(1-Math.exp(-6*dt));const d=L+1.6,h=1.55,look=2.5;
-    const S=Math.sin(Q.y),K=Math.cos(Q.y);a.set(v.pos.x-S*d,0,v.pos.z-K*d);const y=v.pos.y-s.hcg+h;Q.h=Q.h==null?y:lerp(Q.h,y,1-Math.exp(-8*dt));a.y=Math.max(Q.h,Math.max(groundHeight(a.x,a.z),WATER)+.35);cam.position.copy(a);b.set(v.pos.x+S*look,v.pos.y-s.hcg+.85,v.pos.z+K*look);cam.lookAt(b);Q.fov=62+Math.min(12,sp*.25)}
+    const S=Math.sin(Q.y),K=Math.cos(Q.y);a.set(v.pos.x-S*d,0,v.pos.z-K*d);const y=v.pos.y-s.hcg+h;Q.h=Q.h==null?y:lerp(Q.h,y,1-Math.exp(-8*dt));a.y=Math.max(Q.h,Math.max(groundHeight(a.x,a.z),WATER)+.35);{const y=v.pos.y+.7,t=clearTo(v.pos.x,y,v.pos.z,a.x,a.y,a.z);Q.c=Q.c==null||t<Q.c?t:lerp(Q.c,t,1-Math.exp(-3*dt));if(Q.c<.999)a.set(lerp(v.pos.x,a.x,Q.c),a.y+(1-Q.c)*2.4,lerp(v.pos.z,a.z,Q.c))}cam.position.copy(a);b.set(v.pos.x+S*look,v.pos.y-s.hcg+.85,v.pos.z+K*look);cam.lookAt(b);Q.fov=62+Math.min(12,sp*.25)}
   // The FPV drone. The whole flight is worked out before it is shown, the way a pilot who has seen the run would fly it (fpv.js)
   fpv(k,dt,rt,F,s,Q,cam){const L=this.lines||(this.lines=new Map);let P=L.get(this.f);if(!P)L.set(this.f,P=fly(this.rec,this.f,N));const o=P.at(this.t);(Q.P||(Q.P=new V3)).set(o.x,o.y,o.z);(Q.V||(Q.V=new V3)).set(o.vx,o.vy,o.vz);Q.W=o.loop?{an:o.an}:null;this.over(Q.P,.3);
     cam.position.copy(Q.P);const cp=Math.cos(o.pitch),rx=Math.cos(o.yaw),rz=-Math.sin(o.yaw);b.set(Math.sin(o.yaw)*cp,Math.sin(o.pitch),Math.cos(o.yaw)*cp);cam.up.set(rx*Math.sin(o.roll),Math.cos(o.roll),rz*Math.sin(o.roll));cam.lookAt(b.add(cam.position));Q.fov=94;this.dbg=o}
@@ -74,6 +75,6 @@ export class Replay{
   key(e,down){const c=e.code;if(c==='KeyA'||c==='KeyD'||c==='Comma'||c==='Period'){this.scrub=down?(c==='KeyA'||c==='Comma'?-1:1):0;this.wake();return true}if(!down)return false;if(e.repeat)return true;const f={ArrowLeft:()=>this.camera(-1),ArrowRight:()=>this.camera(1),ArrowUp:()=>this.car(-1),ArrowDown:()=>this.car(1),Space:()=>this.toggle(),Minus:()=>this.pace(-1),Equal:()=>this.pace(1),KeyQ:()=>this.pace(-1),KeyE:()=>this.pace(1),Escape:()=>this.close()}[c];if(f){f();e.preventDefault();return true}return false}
   // LB RB change car, left and right change camera, triggers wind, A pauses, up and down set the pace
   pad(B,ed,x){ed(4,()=>this.car(-1));ed(5,()=>this.car(1));ed(14,()=>this.camera(-1));ed(15,()=>this.camera(1));ed(12,()=>this.pace(1));ed(13,()=>this.pace(-1));ed(0,()=>this.toggle());ed(1,()=>this.close());ed(9,()=>this.close());const w=B(7)-B(6),n=Math.abs(w)>.1?w:0;if(n||this.pw){this.scrub=n;this.pw=!!n;this.wake()}}
-  ui(){const on=(i,f)=>$(i).onclick=()=>{f();$(i).blur()};on('rpa',()=>this.car(-1));on('rpb',()=>this.car(1));on('rpq',()=>this.camera(-1));on('rpw',()=>this.camera(1));on('rpp',()=>this.toggle());on('rpv',()=>{this.speed=(this.speed+1)%SPEEDS.length;this.done()});on('rpx',()=>this.close());const r=$('rpt');r.oninput=()=>{const T=this.rec.T;this.drag=true;this.wake();this.seek(lerp(T[0],T[T.length-1]-.03,r.value/1000))};r.onchange=()=>{this.drag=false;r.blur()};addEventListener('pointermove',()=>this.on&&this.wake());addEventListener('pointerdown',()=>this.on&&this.wake())}
+  ui(){const on=(i,f)=>$(i).onclick=()=>{f();$(i).blur()};on('rpa',()=>this.car(-1));on('rpb',()=>this.car(1));on('rpq',()=>this.camera(-1));on('rpw',()=>this.camera(1));on('rpp',()=>this.toggle());on('rpv',()=>{this.speed=(this.speed+1)%SPEEDS.length;this.done()});on('rpx',()=>this.close());const r=$('rpt');r.oninput=()=>{const T=this.rec.T;this.drag=true;this.wake();this.seek(lerp(T[0],T[T.length-1]-.03,r.value/1000))};r.onchange=()=>{this.drag=false;r.blur()};addEventListener('blur',()=>this.scrub=0);addEventListener('pointermove',()=>this.on&&this.wake());addEventListener('pointerdown',()=>this.on&&this.wake())}
 }
 export {SHOTS};

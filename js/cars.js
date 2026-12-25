@@ -125,6 +125,9 @@ export class CarModel{
         D[i]+=k*(nx+f*(1-Math.abs(nx))+e*.35);D[i+1]+=k*(ny+e*.55-.12);D[i+2]+=k*(nz+f*.45*(1-Math.abs(nz))+e*.25);const l=Math.hypot(D[i],D[i+1],D[i+2]);if(l>.42){const q=.42/l;D[i]*=q;D[i+1]*=q;D[i+2]*=q}
         A[i]=R[i]+D[i];A[i+1]=R[i+1]+D[i+1];A[i+2]=R[i+2]+D[i+2];if(G)G.array[i/3]=Math.min(1,G.array[i/3]+w*depth*4.2)}
       if(hit){o.a.needsUpdate=true;if(G)G.needsUpdate=true}}}
+  // for rewinding cars other than yours: a numbered copy of the bodywork after each knock
+  mark(){this.ver=(this.ver||0)+1;const V=this.vs||(this.vs=new Map);V.set(this.ver,this.snap());if(V.size>12)V.delete(V.keys().next().value)}
+  unmark(v){if((this.ver||0)===v)return;let s=null;for(const[k,q]of this.vs||[])if(k<=v)s=q;else this.vs.delete(k);this.restore(s);this.ver=v}
   snap(){return{d:this.defo.map(o=>o.d.slice()),g:this.defo.map(o=>o.m.geometry.attributes.dmg?.array.slice()),p:this.parts.map(p=>p.on),n:this.dents.length}}
   restore(s){this.defo.forEach((o,i)=>{o.d.set(s?s.d[i]:new Float32Array(o.d.length));for(let k=0;k<o.d.length;k++)o.a.array[k]=o.rest[k]+o.d[k];o.a.needsUpdate=true;const G=o.m.geometry.attributes.dmg;if(G){if(s)G.array.set(s.g[i]);else G.array.fill(0);G.needsUpdate=true}});this.parts.forEach((p,i)=>{p.on=s?s.p[i]:true;p.m.visible=p.on});if(!s)this.dents=[];else this.dents.length=Math.min(this.dents.length,s.n)}
   loosen(x,y,z,dv){const out=[];for(const p of this.parts){if(!p.on)continue;const d=Math.hypot(p.at[0]-x,(p.at[1]-y)*.6,p.at[2]-z);if(d<1.05&&dv*(1.2-d*.5)>p.hp){p.on=false;p.m.visible=false;out.push(p)}}return out}

@@ -65,6 +65,7 @@ Inside a Claude artifact the game uses Claude's live rooms instead.
 | Garage and setup | G | |
 | Back to the road | T | B |
 | Gear down, gear up (manual) | Q E | X RB |
+| Reverse (manual): stop, then gear down from first | Q | X |
 | Time of day | L | |
 | Rain | K | |
 | Pause | Esc | Menu |

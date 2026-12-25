@@ -58,7 +58,10 @@ export class Vehicle{
     this.rpm=this.eng*9.549;const q=this.q;q.normalize();if(!isFinite(this.pos.x+this.v.x+q.w)){this.reset(0,0,0)}
     this.air=this.wheels.some(w=>w.on)?0:this.air+DT;
   }
-  shift(d){const g=this.gear+d;if(g<1||g>this.spec.gears.length||this.shiftT)return;this.gear=g;this.shiftT=.16}
+  shift(d){if(this.shiftT)return;
+    // by hand: first down to reverse once nearly stopped, and one up from reverse is first
+    if(this.gear===-1){if(d>0){this.gear=1;this.shiftT=.16}return}if(d<0&&this.gear===1&&!this.assist.auto&&!this.hold){if(this.speed<1.5){this.gear=-1;this.shiftT=.16}return}
+    const g=this.gear+d;if(g<1||g>this.spec.gears.length||this.shiftT)return;this.gear=g;this.shiftT=.16}
   sub(th,br,gr,red,dr){
     const s=this.spec,T=this.tune,ws=this.wheels,m=s.mass;
     F.set(0,-m*G,0);TQ.set(0,0,0);up.set(0,1,0).applyQuaternion(this.q);f.set(0,0,1).applyQuaternion(this.q);
