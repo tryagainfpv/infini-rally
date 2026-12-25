@@ -45,6 +45,7 @@ class Car{constructor(){this.pos=new V3;this.q=new THREE.Quaternion;this.v=new V
 Car.prototype.impulse=Vehicle.prototype.impulse;Car.prototype.kick=Vehicle.prototype.kick;Car.prototype.hit=function(p,nn,dv,type){if(dv<1.2)return;const q=this.q.clone().invert();this.events.push({type,p:p.clone(),lp:p.clone().sub(this.pos).applyQuaternion(q),ln:nn.clone().applyQuaternion(q),dv})};
 
 const f=new V3,l=new V3,u=new V3,M=new THREE.Matrix4,M2=new THREE.Matrix4,M3=new THREE.Matrix4,q1=new THREE.Quaternion,p1=new V3,one=new V3(1,1,1),sc=new V3,ob=[];
+const SPAN=7600;
 export class Traffic{
   constructor(gfx,snd){this.gfx=gfx;this.snd=snd;this.path=ringPath();this.cars=[];this.near=[];this.k=0;this.b=0;this.on=false;this.mv=0}
   // meshes are built the first time traffic is wanted
@@ -56,7 +57,10 @@ export class Traffic{
     this.glow=new THREE.Points(G,gm);this.glow.frustumCulled=false;this.glow.renderOrder=58;g.scene.add(this.glow)}
   set(on){on=!!(on&&this.path);if(on===this.on)return;this.on=on;if(on){if(!this.full)this.make();this.fill()}else{this.near.length=0;this.show(false)}}
   show(on){if(!this.full)return;for(const k of CKEYS){this.full[k].visible=on;this.far[k].visible=on}for(const w of this.wh)w.visible=on;this.glow.visible=on}
-  fill(){this.show(true);const n=[60,104,132][this.gfx.q]??90,P=this.path;this.cars=[];for(let i=0;i<n;i++){const c=new Car;c.dress();c.dir=i%2?1:-1;const h=n>>1,j=i>>1;c.d=((j+.15+R()*.7)/h)*P.L;this.start(c);this.cars.push(c)}this.think(1/20,[])}
+  fill(){this.show(true);const n=[60,104,132][this.gfx.q]??90,P=this.path,s0=this.abeam(),W=Math.min(P.L,SPAN);this.cars=[];for(let i=0;i<n;i++){const c=new Car;c.dress();c.dir=i%2?1:-1;const h=n>>1,j=i>>1;{const s=s0+(((j+.15+R()*.7)/h)-.5)*W;c.d=(((c.dir>0?s:P.L-s)%P.L)+P.L)%P.L}this.start(c);this.cars.push(c)}this.think(1/20,[])}
+  // the highway is far longer than the traffic: it keeps to a stretch round the player, and what falls off one end joins at the other
+  abeam(){const e=this.eye||this.gfx.cam.position,P=this.path;let b=1e12,k=0;for(let i=0;i<P.N;i+=6){const d=(P.X[i]-e.x)**2+(P.Z[i]-e.z)**2;if(d<b){b=d;k=i}}return k*P.st}
+  shift(){const P=this.path,L=P.L,s0=this.abeam();if(L<=SPAN)return;for(const c of this.cars){if(c.loose||c.dead)continue;const s=c.dir>0?c.d:L-c.d;let q=((s-s0)%L+L)%L;if(q>L/2)q-=L;if(Math.abs(q)<=SPAN/2+40)continue;q=((q+SPAN/2)%SPAN+SPAN)%SPAN-SPAN/2;const n=s0+q,d=(((c.dir>0?n:L-n)%L)+L)%L;if(this.cars.some(o=>o!==c&&o.dir===c.dir&&Math.abs(o.d-d)<22))continue;c.d=d;this.place(c,0)}}
   // cars left standing about: [x,z,yaw]
   lay(L){this.set(false);this.set(true);const A=[];for(const[x,z,y]of L){const c=new Car;do c.dress();while(c.s.zF-c.s.zR>5.2);c.dir=1;c.heal();c.vv=0;c.yw=y;c.loose=true;c._t=0;c._r=99;c.shut=R()<.8;this.stand(c,x,z);c.v.set(0,0,0);A.push(c)}this.cars=A;this.near.length=0}
   start(c){c.lane=R()<c.s.n*.9?1:0;c.lat=LANE[c.lane]+(R()-.5)*.25;c.bias=(R()-.5)*.35;c.vv=c.v0*.95;c.heal();this.place(c,0)}
@@ -66,7 +70,7 @@ export class Traffic{
   // sit a car on the ground at x,z facing c.yw
   stand(c,x,z){const s=c.s,sy=Math.sin(c.yw),cy=Math.cos(c.yw),a=heightBase(x+sy*s.fa,z+cy*s.fa),b=heightBase(x+sy*s.ra,z+cy*s.ra),e=heightBase(x+cy*s.tr,z-sy*s.tr),g=heightBase(x-cy*s.tr,z+sy*s.tr),wb=s.fa-s.ra;f.set(sy,(a-b)/wb,cy).normalize();l.set(cy,(e-g)/(2*s.tr),-sy);u.crossVectors(f,l).normalize();l.crossVectors(u,f).normalize();M.makeBasis(l,u,f);c.q.setFromRotationMatrix(M);(c.f||(c.f=new V3)).copy(f);const y=(a*-s.ra+b*s.fa)/wb;c.pos.set(x,y,z).addScaledVector(u,s.roof*.36).addScaledVector(f,c.zc)}
   // ------------------------------------------------------------ driving, 20 times a second
-  think(dt,ext){const P=this.path,L=P.L;ext=ext.filter(v=>{let b=1e9,k=0;for(let i=0;i<P.N;i+=4){const d=(P.X[i]-v.pos.x)**2+(P.Z[i]-v.pos.z)**2;if(d<b){b=d;k=i}}if(b>400)return false;for(let i=k-4;i<=k+4;i++){const j=(i+P.N)%P.N,d=(P.X[j]-v.pos.x)**2+(P.Z[j]-v.pos.z)**2;if(d<b){b=d;k=j}}const y=P.Y[k],dx=v.pos.x-P.X[k],dz=v.pos.z-P.Z[k];v._s=k*P.st+dx*Math.sin(y)+dz*Math.cos(y);v._r=-(dx*Math.cos(y)-dz*Math.sin(y));v._v=v.v.x*Math.sin(y)+v.v.z*Math.cos(y);return Math.abs(v._r)<8.5});
+  think(dt,ext){const P=this.path,L=P.L;if((this.sh=(this.sh||0)+dt)>1.5){this.sh=0;this.shift()}ext=ext.filter(v=>{let b=1e9,k=0;for(let i=0;i<P.N;i+=4){const d=(P.X[i]-v.pos.x)**2+(P.Z[i]-v.pos.z)**2;if(d<b){b=d;k=i}}if(b>400)return false;for(let i=k-4;i<=k+4;i++){const j=(i+P.N)%P.N,d=(P.X[j]-v.pos.x)**2+(P.Z[j]-v.pos.z)**2;if(d<b){b=d;k=j}}const y=P.Y[k],dx=v.pos.x-P.X[k],dz=v.pos.z-P.Z[k];v._s=k*P.st+dx*Math.sin(y)+dz*Math.cos(y);v._r=-(dx*Math.cos(y)-dz*Math.sin(y));v._v=v.v.x*Math.sin(y)+v.v.z*Math.cos(y);return Math.abs(v._r)<8.5});
     for(const dir of[1,-1]){const A=[];for(const c of this.cars){if(c.loose){const y=c._r===undefined;if(y)this.track(c);A.push({c:null,o:c,d:dir>0?c._s:L-c._s,lat:dir*c._r,v:0,h:c.len,w:c.s.W+Math.abs(Math.sin(c.yw-c._y))*1.2,st:1});if(Math.abs(A.at(-1).lat)>8)A.pop()}else if(c.dir===dir)A.push({c,o:c,d:c.d,lat:c.lat,v:c.vv,h:c.len,w:c.s.W})}
       for(const v of ext)A.push({c:null,o:v,d:dir>0?v._s:L-v._s,lat:dir*v._r,v:dir*v._v,h:2.2,w:.95,ex:1,st:Math.abs(v._v)<1.2});for(const a of A)a.d=((a.d%L)+L)%L;A.sort((a,b)=>a.d-b.d);const n=A.length;
       // nearest thing ahead (or behind) that overlaps a lateral position

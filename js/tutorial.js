@@ -2,7 +2,7 @@
 // hairpin on a rally road, a crash that is taken back, a first race set up on the map, and a parking space at the car meet.
 // The script reads top to bottom in run(). It waits on game time, never on the clock, so pausing pauses all of it.
 import * as THREE from 'three';
-import {W,WATER,groundHeight,heightBase,normalAt,nearestRoad,roadAsph,obstaclesNear} from './world.js';
+import {W,WATER,SIZE,groundHeight,heightBase,normalAt,nearestRoad,roadAsph,obstaclesNear} from './world.js';
 import {CARS,ORDER} from './specs.js';
 import {CarModel} from './cars.js';
 import {Vehicle,kinematic,DT} from './physics.js';
@@ -11,11 +11,11 @@ import {HOST} from './hostlines.js';
 import {Leash} from './leash.js';
 import {U} from './gfx.js';
 import {clamp,lerp,sstep,wrapPi} from './util.js';
-const TOP=12,HIGH=1650,climb=q=>q<.12?q*q/.2016:q<.8?(q-.06)/.84:1-(1-q)*(1-q)/.336; // seconds and metres of the last shot, and its easing
+const TOP=13,HIGH=4700,climb=q=>q<.12?q*q/.2016:q<.8?(q-.06)/.84:1-(1-q)*(1-q)/.336; // seconds and metres of the last shot, and its easing
 const smooth=(a,b,t)=>{const u=clamp((t-a)/(b-a),0,1);return u*u*u*(u*(u*6-15)+10)};
 const $=id=>document.getElementById(id),V3=THREE.Vector3,TAU=Math.PI*2,FPV=15.4,END=18,SLOW=.09,
   // the road of the lesson: along the highway from here, first right, up the lane, on to the dirt, round this hairpin, then on to the speedway
-  FROM=[.2],HAIR=[-782,-335],LEAD=1080;
+  FROM=[.4273],HAIR=[-2985,159],LEAD=1070,SIDE=-1;
 const a=new V3,b=new V3,c=new V3,n=new V3,qa=new THREE.Quaternion,qb=new THREE.Quaternion,mx=new THREE.Matrix4;
 // the drone's line round the car: time, angle from straight behind, distance, height. One long sweep down that is already turning when it
 // gets there, once round, and in. Distance and height go by ratios, so it closes in evenly instead of dropping and then braking
@@ -52,7 +52,7 @@ export class Tutorial{
     this.car0=A.me().key;this.preload();A.snd.start();A.setWorld('Morning',0,1);A.setCar('kestrel',0,0,0);const m=A.me();m.assist.auto=true;G.cam=0;A.radio.met=true;
     this.s=Math.max(10,this.sExit-LEAD);this.pt(this.s,this.lane(this.s),a);m.reset(a.x,a.z,a.yaw);this.go(25);this.where(true);
     // cars coming the other way only, and none near the drone
-    const R=A.traf.path;let k=0,kd=1e9;for(let i=0;i<R.N;i++){const d=Math.hypot(R.X[i]-m.pos.x,R.Z[i]-m.pos.z);if(d<kd){kd=d;k=i}}const way=Math.cos(R.Y[k]-a.yaw)>0?1:-1;A.traf.set(false);this.traffic=true;A.traf.set(true);A.traf.cars=A.traf.cars.filter(q=>q.dir!==way&&Math.hypot(q.pos.x-m.pos.x,q.pos.z-m.pos.z)>1000);
+    const R=A.traf.path;let k=0,kd=1e9;for(let i=0;i<R.N;i++){const d=Math.hypot(R.X[i]-m.pos.x,R.Z[i]-m.pos.z);if(d<kd){kd=d;k=i}}const way=Math.cos(R.Y[k]-a.yaw)>0?1:-1;A.traf.set(false);A.traf.eye=m.pos;this.traffic=true;A.traf.set(true);A.traf.cars=A.traf.cars.filter(q=>q.dir!==way&&Math.hypot(q.pos.x-m.pos.x,q.pos.z-m.pos.z)>1000);
     A.hist().length=0;A.setMode('drive');this.cine(true);this.run().catch(e=>{if(e!==0){console.error(e);if(this.on)this.finish()}})}
   go(v){const m=this.A.me(),y=m.yaw;m.v.set(Math.sin(y)*v,0,Math.cos(y)*v);for(const w of m.wheels)w.om=v/m.spec.R;m.pp=m.pq=null;this.A.cams.snap=true}
   // ---------------------------------------------------------------- the script
@@ -98,7 +98,7 @@ export class Tutorial{
     const T=W.track,f=nearestRoad(...T.to(12,133)),fin=[f.x,f.z];await this.until(()=>G.mode==='map');this.slow=false;
     // from right here if the roads allow it, otherwise from the nearest place that joins up without turning round
     let st=null;for(let q=0;q<40&&!st;q++){const d=Math.ceil(q/2)*60*(q%2?1:-1);if(q){this.pt(Math.max(0,this.s+d),0,a)}else a.copy(A.me().pos);const r=nearestRoad(a.x,a.z),z=prepRoute([[r.x,r.z],fin],false);if(z&&!z.turns.length&&z.len>700)st=[r.x,r.z]}if(!st)st=[W.villages[0].x,W.villages[0].z];
-    M.cps=[];M.loop=0;M.laps=1;M.fill=1;A.menu.sync();A.fit([st,fin]);A.reroute();
+    M.cps=[];M.loop=0;M.laps=1;M.fill=1;A.menu.sync();A.fit([st,fin]);{const p=[M.x,M.z,M.s],s=Math.max(.05,Math.min(M.w,M.h)*.97/SIZE);M.x=M.z=0;M.s=s;this.zoom={a:s,p,t:0,l:[0,0,s]}}A.reroute();
     const put={key:['Click'],pad:['Right stick','X'],touch:['Tap']},step=async(line,p,what,k)=>{this.say(line);this.mark=p;this.ask(put,{key:what,pad:'Move the cross there, then drop it',touch:what});await this.until(()=>M.cps.length>=k);this.mark=null};
     await step('m1',st,'the ring around your car',1);await step('m2',fin,'the ring at the racetrack',2);this.ask();await this.say('m6');
     const pick=async(line,id,t)=>{this.say(line);this.okay=id;this.glow(id);let hit=false;const f=e=>{const q=e.target.closest('#'+id+' button,#'+id);if(q&&this.ok(q))hit=true};document.addEventListener('click',f);this.ask({key:[],pad:['A'],touch:[]},{key:t,pad:t,touch:t});await this.until(()=>hit);document.removeEventListener('click',f)};
@@ -117,13 +117,13 @@ export class Tutorial{
     const gn=W.nodes.findIndex(q=>q.gate),e=W.edges.find(q=>!q.site&&(q.a===gn||q.b===gn));let L=[];if(e){const p=e.a===gn?e.pts.slice(0,11).reverse():e.pts.slice(-11);L=p.map(q=>[q[0],q[1]])}const bu=T.uv(B.x,B.z);L.push(T.to(8.4,146),T.to(lerp(8.6,bu[0],.35),139),T.to(lerp(8.6,bu[0],.85),131),T.to(bu[0],126),[B.x,B.z]);for(let q=0;q<4;q++){const o=[L[0]];for(let i=0;i<L.length-1;i++){const p=L[i],r=L[i+1];o.push([lerp(p[0],r[0],.25),lerp(p[1],r[1],.25)],[lerp(p[0],r[0],.75),lerp(p[1],r[1],.75)])}o.push(L.at(-1));L=o}
     const S=[0];for(let i=1;i<L.length;i++)S.push(S[i-1]+Math.hypot(L[i][0]-L[i-1][0],L[i][1]-L[i-1][1]));this.way={L,S,d:0,v:10.5,len:S.at(-1)};m.kin=true;m.pp=null;A.hist().length=0;this.roll(0);this.car=true;
     this.shot='gate';this.t=0;this.fadeTo=1;this.fadeV=1.8;this.say('e1');await this.until(()=>T.uv(m.pos.x,m.pos.z)[1]<140,12);this.shot='bay';this.t=0;await this.until(()=>this.way.v<=0,12);await this.sleep(.9);
-    this.haze=U.uFogD.value;this.shot='away';this.t=0;await this.sleep(TOP-2.2);$('tlogo').classList.add('on');await this.sleep(.5);this.say('e2');await this.sleep(6);this.fadeTo=0;this.fadeV=.8;$('tlogo').classList.remove('on');await this.sleep(1.5);this.finish()}
+    this.haze=U.uFogD.value;A.gfx.cam.far=16000;this.shot='away';this.t=0;await this.sleep(TOP-2.2);$('tlogo').classList.add('on');await this.sleep(.5);this.say('e2');await this.sleep(6);this.fadeTo=0;this.fadeV=.8;$('tlogo').classList.remove('on');await this.sleep(1.5);this.finish()}
   // the parking itself: along the line, easing off to stop on the mark
   roll(dt){const w=this.way,m=this.A.me();if(!w)return;const left=w.len-w.d,v0=w.v;w.v=left<.05?0:Math.min(10.5,Math.max(.35,Math.sqrt(2*2.5*left)-.12));w.d=Math.min(w.len,w.d+w.v*dt);const at=(d,o)=>{d=clamp(d,0,w.len);let i=0;while(i<w.S.length-2&&w.S[i+1]<d)i++;const u=clamp((d-w.S[i])/Math.max(1e-6,w.S[i+1]-w.S[i]),0,1);return o.set(lerp(w.L[i][0],w.L[i+1][0],u),0,lerp(w.L[i][1],w.L[i+1][1],u))};
     at(w.d,a);at(w.d+1.4,b);at(w.d-1.4,c);const B=W.bays[3],y=w.d+1.4>w.len?lerp(0,1,clamp((w.d-w.len+1.4)/1.4,0,1)):0,yaw=Math.atan2(b.x-c.x,b.z-c.z),ya=yaw+wrapPi(B.yaw-yaw)*y;at(w.d+2.6,b);m.st=clamp(wrapPi(Math.atan2(b.x-a.x,b.z-a.z)-ya)*1.6,-.5,.5)*(w.v>0?1:0);
     m.pos.set(a.x,groundHeight(a.x,a.z)+this.rest,a.z);normalAt(a.x,a.z,n);const br=dt?clamp((v0-w.v)/dt,0,4):0;qa.setFromUnitVectors(b.set(0,1,0),n);m.q.setFromAxisAngle(b.set(0,1,0),ya).premultiply(qa).multiply(qb.setFromAxisAngle(b.set(1,0,0),br*.006));m.v.set(Math.sin(ya)*w.v,0,Math.cos(ya)*w.v);m.thr=w.v>9?.25:0;m.ctl.hand=w.v?0:1;m.brk=br>.5?.5:0;m.gear=1;m.rpm=lerp(m.rpm||1000,900+w.v*330,.15);kinematic(m,dt);m.yawC=m.yaw}
   // ---------------------------------------------------------------- out
-  finish(){if(!this.on)return;const A=this.A,G=A.G;if(this.haze){U.uFogD.value=this.haze;U.uEdge.value=0;this.haze=0}this.on=false;this.dead=true;this.hush();this.ask();this.cards();this.glow();for(const q of this.parked)q.m.dispose();this.parked=[];A.others.length=0;const m=A.me();m.kin=false;G.tut=null;this.cine(false);document.body.classList.remove('tutor');$('tlogo').classList.remove('on');A.gfx.pm.uniforms.uFade.value=1;A.traf.set(false);A.leaving(0);this.route=null;this.far=null;this.live=false;if(G.race)A.endRace(true);A.setCar(this.car0,W.bays[0].x,W.bays[0].z,W.bays[0].yaw);A.done();A.toTitle('home')}
+  finish(){if(!this.on)return;const A=this.A,G=A.G;if(this.haze){U.uFogD.value=this.haze;U.uEdge.value=0;this.haze=0;A.gfx.cam.far=5200;A.gfx.cam.updateProjectionMatrix()}this.on=false;this.dead=true;this.hush();this.ask();this.cards();this.glow();for(const q of this.parked)q.m.dispose();this.parked=[];A.others.length=0;const m=A.me();m.kin=false;G.tut=null;this.cine(false);document.body.classList.remove('tutor');$('tlogo').classList.remove('on');A.gfx.pm.uniforms.uFade.value=1;A.traf.set(false);A.leaving(0);this.route=null;this.far=null;this.live=false;if(G.race)A.endRace(true);A.setCar(this.car0,W.bays[0].x,W.bays[0].z,W.bays[0].yaw);A.done();A.toTitle('home')}
   // ---------------------------------------------------------------- waiting, talking, showing
   until(f,max=1e9){return new Promise(res=>this.waits.push({f,max,t:0,ch:this.ch,res}))}
   sleep(s){return this.until(()=>false,s)}
@@ -134,7 +134,8 @@ export class Tutorial{
   drawAsk(){if(!this.askWas)return;const[k,t,act]=this.askWas,d=this.A.radio.keys(),e=$('tutp');this.askD=d;e.textContent='';for(const q of k[d]||[]){const z=document.createElement('kbd');z.textContent=q;e.append(z)}e.append(document.createTextNode(t[d]));e.classList.toggle('tap',d==='touch'&&!!act);e.onpointerdown=d==='touch'&&act?ev=>{ev.preventDefault();if(act==='rw'){try{e.setPointerCapture(ev.pointerId)}catch(q){}this.A.touch.rw=1}else this.A.act(act)}:null;e.onpointerup=e.onpointercancel=()=>{this.A.touch.rw=0};e.classList.remove('hide')}
   cards(l,name){const e=$('tutc');e.textContent='';e.classList.toggle('hide',!l);for(const[left,g]of l||[]){const d=document.createElement('div');d.className='card';d.innerHTML=this.A.noteSvg({left:!!left,g});d.append(document.createTextNode(name||(g?(left?'Left ':'Right ')+g:'Hairpin')));d.append(document.createElement('small'));e.append(d)}this.cardS=null}
   // the next corner, called and shown as it will be in a race
-  notes(){const v=this.A.me().v.length();let n=null;for(const q of this.route?.notes||[])if(q.e>this.s&&q.s-this.s<v*2.5+45){n=q;break}if(!n){if(this.cardS!==0){this.cards();this.cardS=0}this.far=null;return}if(this.cardS!==n.s){this.cards([[n.left,n.g]]);this.cardS=n.s}this.far=()=>n.s-this.s;if(!this.called.has(n)&&!this.line&&n.s-this.s>4){this.called.add(n);this.A.say([(n.left?'l':'r')+Math.min(6,n.g)])}}
+  // (a square turn at a junction is a one here: the word hairpin is kept for the corner the lesson is about)
+  notes(){const v=this.A.me().v.length(),gr=n=>n.g||n===this.hair||n.s>this.hair.s?n.g:1;let n=null;for(const q of this.route?.notes||[])if(q.e>this.s&&q.s-this.s<v*2.5+45){n=q;break}if(!n){if(this.cardS!==0){this.cards();this.cardS=0}this.far=null;return}if(this.cardS!==n.s){this.cards([[n.left,gr(n)]]);this.cardS=n.s}this.far=()=>n.s-this.s;if(!this.called.has(n)&&!this.line&&n.s-this.s>4){this.called.add(n);this.A.say([(n.left?'l':'r')+Math.min(6,gr(n))])}}
   glow(id){for(const e of document.querySelectorAll('.tutg'))e.classList.remove('tutg');if(!id)return;const e=$(id);e.classList.add('tutg');e.scrollIntoView({block:'center'});this.A.menu.aim(id==='mstart'?e:e.querySelector('button'))}
   // which controls on the map panel can be used just now
   ok(e){return this.stage!=='map'||this.A.G.mode!=='map'||!!this.okay&&!!e.closest('#'+this.okay)&&(!this.only||e.dataset.v===this.only)}
@@ -143,12 +144,16 @@ export class Tutorial{
   // keys that work in each part
   allow(k){if(k==='Escape')return true;if(document.body.classList.contains('cine')||this.state)return false;if(k==='KeyM')return this.stage==='map';if(['KeyG','KeyF','KeyL','KeyK'].includes(k))return false;if(k==='KeyT'||k==='Backspace')return this.stage!=='bend';return true}
   // ---------------------------------------------------------------- every frame
-  update(dt){const A=this.A,G=A.G;if(!this.on)return;if(G.mode==='pause'||G.mode==='title'){if(this.src){try{this.src.stop()}catch(e){}this.src=null}$('tut').classList.add('hide');return}$('tut').classList.remove('hide');$('tut').classList.toggle('onmap',G.mode==='map');
+  // the map opens on the whole country and comes in to the route, unless the player takes hold of it first
+  glide(dt){const z=this.zoom,M=this.A.G.M;if(!z)return;if(this.A.G.mode!=='map'){[M.x,M.z,M.s]=z.p;this.zoom=null;return}if(M.x!==z.l[0]||M.z!==z.l[1]||M.s!==z.l[2]||M.cps.length){this.zoom=null;return}z.t+=Math.min(dt,.05);const u=sstep(2,4.4,z.t),s=z.a*Math.pow(z.p[2]/z.a,u),w=z.p[2]===z.a?u:(1/z.a-1/s)/(1/z.a-1/z.p[2]);
+    M.s=s;M.x=z.p[0]*w;M.z=z.p[1]*w;z.l=[M.x,M.z,M.s];M.redraw=true;if(u===1)this.zoom=null}
+  update(dt){const A=this.A,G=A.G;if(!this.on)return;if(G.mode==='pause'||G.mode==='title'){if(this.src){try{this.src.stop()}catch(e){}this.src=null}$('tut').classList.add('hide');return}$('tut').classList.remove('hide');$('tut').classList.toggle('onmap',G.mode==='map');this.glide(dt);
     this.t+=dt;this.ts+=((this.slow&&G.mode==='drive'?SLOW:1)-this.ts)*(1-Math.exp(-(this.slow?7:4.5)*dt));if(Math.abs(this.ts-1)<.004)this.ts=1;const gd=dt*this.ts;if(this.askWas&&this.askD!==A.radio.keys())this.drawAsk();if(this.each&&!this.ch)this.each(dt);if(this.mark)G.M.redraw=true;if(this.live&&G.mode==='drive')this.notes();if(this.far){const d=this.far(),q=$('tutc').lastChild?.querySelector('small');if(q)q.textContent=d>12?Math.round(d/10)*10+' m':'now'}
     this.fade+=clamp(this.fadeTo-this.fade,-this.fadeV*dt,this.fadeV*dt);A.gfx.pm.uniforms.uFade.value=this.fade;
     // the map was closed in the middle of the lesson about it: say how to get back to it, and carry on from there
     if(this.stage==='map'&&(this.mark||this.okay)&&!(G.race&&!G.demo)){if(G.mode==='drive'&&!this.shutAsk){this.shutAsk=this.askWas||[];this.slow=true;this.ask({key:['M'],pad:['View'],touch:['Tap here']},{key:'Open the map',pad:'Open the map',touch:'to open the map'},'KeyM')}else if(G.mode==='map'&&this.shutAsk){const w=this.shutAsk;this.shutAsk=null;this.slow=false;this.ask(...w)}}
     const L=this.line;if(L){L.t+=dt;this.voice(L);if(L.t>=L.d+.25){L.over=true;this.said.add(L.id);if(this.src)this.src=null;this.line=null;$('tuts').classList.add('hide')}else if($('tutw').textContent!==HOST[L.id][2]){$('tutw').textContent=HOST[L.id][2];$('tuts').classList.remove('hide')}else $('tuts').classList.remove('hide')}
+    if(this.stage==='race'||this.stage==='meet')A.gfx.grow(W.track.x,W.track.z+900,2700,this.stage==='meet'?10:3);
     if(this.car&&this.way)this.roll(dt);
     if(['open','drive','bend','after','map'].includes(this.stage)&&!this.state&&G.mode==='drive'){this.where();const m=A.me();const sp=m.v.length();
       if(Math.abs(this.lat)<5)this.onClk=G.clk;
@@ -184,7 +189,7 @@ export class Tutorial{
   film(cam,V,dt){if(this.shot==='fpv')this.follow(V,dt);if(!this.shot)return;const k=this.shot,t=this.t,m=this.A.me();this.gf=cam.fov;const P0=a.copy(cam.position).clone(),Q0=cam.quaternion.clone();
     const set=(p,l,roll,fov)=>{cam.position.copy(p);mx.lookAt(p,l,b.set(0,1,0));cam.quaternion.setFromRotationMatrix(mx);if(roll)cam.quaternion.multiply(qa.setFromAxisAngle(b.set(0,0,1),roll));cam.fov=fov;cam.updateProjectionMatrix();cam.updateMatrixWorld()};
     const over=(p,h)=>{const g=Math.max(groundHeight(p.x,p.z),WATER)+h;if(p.y<g)p.y=g;return p};
-    if(k==='fpv'){const F=this.fr,at=(d,o)=>{const q=clamp(t+d,0,END),an=flow(q,1)+F.yaw,r=flow(q,2);return o.set(F.x+F.vx*d-Math.sin(an)*r,F.y+flow(q,3),F.z+F.vz*d-Math.cos(an)*r)},p=over(at(0,new V3),1),p1=at(-.2,new V3),p2=at(.2,new V3),l=new V3(F.x+Math.sin(F.yaw)*1.2,F.y+.35,F.z+Math.cos(F.yaw)*1.2);
+    if(k==='fpv'){const F=this.fr,at=(d,o)=>{const q=clamp(t+d,0,END),an=SIDE*flow(q,1)+F.yaw,r=flow(q,2);return o.set(F.x+F.vx*d-Math.sin(an)*r,F.y+flow(q,3),F.z+F.vz*d-Math.cos(an)*r)},p=over(at(0,new V3),1),p1=at(-.2,new V3),p2=at(.2,new V3),l=new V3(F.x+Math.sin(F.yaw)*1.2,F.y+.35,F.z+Math.cos(F.yaw)*1.2);
       // it leans into its own turns, like anything that flies on its propellers
       const ax=(p2.x+p1.x-2*p.x)/.04,az=(p2.z+p1.z-2*p.z)/.04,dx=l.x-p.x,dz=l.z-p.z,d=Math.hypot(dx,dz)||1,ro=clamp(Math.atan2(ax*-dz/d+az*dx/d,16),-.45,.45),w=smooth(12.2,FPV-.05,t);set(p,l,-ro*smooth(0,3,t)*(1-w),94);
       cam.position.lerp(P0,w);cam.quaternion.slerp(Q0,w);cam.fov=lerp(94,this.gf,w);cam.updateProjectionMatrix();return}
@@ -193,5 +198,5 @@ export class Tutorial{
     const bu=T.uv(W.bays[3].x,W.bays[3].z),mid=uv(12,121,.7),p=uv(bu[0]+6.6,110.5,1.35);if(k==='bay'){l.lerp(mid,.12);set(p,l,0,46);return}
     if(k==='away'){ // one long pull-up: it climbs by the same factor every second, so it never seems to stall, until most of the map is in view
       const q=Math.min(1,t/TOP),y=1.35*Math.pow(HIGH/1.35,climb(q)),w=sstep(20,700,y),pp=uv(lerp(bu[0]+6.6,-18,sstep(3,90,y)),110.5-(y-1.35)*lerp(1.25,.62,w),0);pp.y=heightBase(...T.to(12,121))+y;
-      c.copy(m.pos);c.y+=.1;c.lerp(mid,lerp(.12,1,sstep(2,26,y)));const far=uv(0,-60,0,n);far.y=20;c.lerp(far,w);set(pp,c,0,lerp(46,56,sstep(1.35,50,y)));U.uFogD.value=lerp(this.haze,this.haze*.16,sstep(40,900,y));U.uEdge.value=sstep(150,700,y);return}}
+      c.copy(m.pos);c.y+=.1;c.lerp(mid,lerp(.12,1,sstep(2,26,y)));const far=uv(0,-60,0,n);far.y=20;c.lerp(far,w);set(pp,c,0,lerp(46,56,sstep(1.35,50,y)));U.uFogD.value=lerp(this.haze,this.haze*.055,sstep(40,1800,y));U.uEdge.value=sstep(300,1600,y);return}}
 }

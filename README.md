@@ -6,8 +6,9 @@ An open-world, cel-shaded rally game that runs in the browser. No build step and
 
 ## What's in it
 
-- A 3 km square map with about 47 km of roads: dirt, tarmac, a ring highway and six switchback mountain passes
-- Six villages, an abandoned speedway with a figure-8, and hidden cars in barns
+- A 9 km square map with about 325 km of roads: dirt, tarmac, a 29 km ring highway and switchback mountain passes
+- A small city, fourteen villages, an airfield with a runway and hangars you can drive into, and a drift park
+- An abandoned speedway with a figure-8, and hidden cars in barns
 - 12 original cars with 6 liveries each, crumple damage and parts that come off
 - Pacejka tyre model, suspension and tyre pressure tuning, ready-made setups, Arcade and Sim handling
 - A stage editor on the map, AI drivers, a spoken co-driver, ghosts, and rewind in single player
@@ -21,6 +22,7 @@ An open-world, cel-shaded rally game that runs in the browser. No build step and
 |---|---|
 | ![Overtaking on the highway](docs/highway.jpg) | ![Oncoming traffic after dark](docs/highway-night.jpg) |
 | ![Through a fence at the edge of a village](docs/village.jpg) | ![Main street at night](docs/night.jpg) |
+| ![Infina City after dark](docs/city.jpg) | ![The airfield at dusk](docs/airfield.jpg) |
 
 ## Play it locally
 
@@ -81,6 +83,8 @@ Touch controls appear on phones and tablets.
 | `js/world.js` | Terrain, road carving, collisions, route finding |
 | `js/roads.js` | Road network data, written by the planner |
 | `js/towns.js`, `js/townart.js` | Village layout, and drawing it |
+| `js/places.js`, `js/placeart.js` | The city, airfield and drift park: where everything stands, and drawing it |
+| `js/pack.js` | Keeps the scenery small in memory |
 | `js/physics.js`, `js/setups.js` | Tyres, suspension, drivetrain, setups |
 | `js/shapes.js`, `js/body.js`, `js/cars.js` | Car design sheets, body surfaces, assembly and damage |
 | `js/liveries.js`, `js/specs.js` | Paint schemes, car data |
@@ -113,9 +117,10 @@ Run `npm install` first. The lobby, race and car-sheet scripts also need Chrome;
 | `npm run test:rooms` | Connection stress test: crashes, hand-overs and split rooms |
 | `node tests/lobby.mjs` | The same lobbies on a stand-in for Claude's rooms |
 | `node tests/traffic.mjs`, `node tests/roam.mjs`, `node tests/avoid.mjs` | Highway traffic, roaming cars, and how well they avoid you |
+| `node tests/places.mjs`, `node tests/trees.mjs` | Every town and venue can be reached and raced; things that break and mend |
 | `node tests/phone.mjs` | Touch controls and phone layout |
 | `npm run audit` | Checks grades, corner radii and junctions, and draws a map |
-| `npm run plan-roads` | Re-plans the whole road network. Takes about 10 minutes |
+| `npm run plan-roads` | Re-plans the whole road network. Takes an hour or more; `RESUME=1` picks up from the last saved stage |
 | `node tools/car-sheet.mjs kestrel,merle 0 f,3f,s cars.png` | Renders cars from set angles |
 
 See [THIRD_PARTY.md](THIRD_PARTY.md) for the libraries and other work used.
