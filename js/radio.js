@@ -29,10 +29,11 @@ export class Radio{
   keys(){let g=null;try{g=[...(navigator.getGamepads?.()||[])].find(q=>q&&q.connected&&q.mapping==='standard')}catch(e){}return g?'pad':VIEW.mob?'touch':'key'}
   show(id,html,s){const e=$(id);if(html){e.innerHTML=html;e.classList.remove('hide')}e['t']=s}
   card(note){if(note){this.show('rnow','<b></b>',2.4);$('rnow').firstChild.textContent=note;return}this.show('rnow','<i></i><b></b>',4);$('rnow').firstChild.textContent=this.wait?'Tuning in':'Now playing';$('rnow').lastChild.textContent=this.title}
+  // 1: there is a radio, 2: how to skip, 3: it has just come on by itself, and this is how to switch it off
   tip(n){const k=this.keys(),d=a=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z" fill="#5d6569"/>${a.map(q=>`<path d="${{u:'M9 2h6v7H9z',d:'M9 15h6v7H9z',l:'M2 9h7v6H2z',r:'M15 9h7v6h-7z'}[q]}" fill="#cf2f24"/>`).join('')}</svg>`,K=t=>`<kbd>${t}</kbd>`;
-    if(k==='touch')return this.show('rtip',n===1?'<span>Pause for the radio</span>':'<span>Skip songs from the pause menu</span>',7);
-    const L=k==='pad'?(n===1?[[d(['u']),'Press up for music']]:[[d(['l','r']),'Skip with left or right']]):(n===1?[[K('P'),'Press P for music']]:[[K('[')+K(']'),'Skip back or forward']]);
-    this.show('rtip',L.map(q=>`<div>${q[0]}<span>${q[1]}</span></div>`).join(''),n===1?9:8)}
+    if(k==='touch')return this.show('rtip',n===3?'<span>Pause to turn the radio on or off</span>':n===1?'<span>Pause for the radio</span>':'<span>Skip songs from the pause menu</span>',7);
+    const L=n===3?[k==='pad'?[d(['u']),'Press up to turn the radio on and off']:[K('P'),'Press P to turn the radio on and off']]:k==='pad'?(n===1?[[d(['u']),'Press up for music']]:[[d(['l','r']),'Skip with left or right']]):(n===1?[[K('P'),'Press P for music']]:[[K('[')+K(']'),'Skip back or forward']]);
+    this.show('rtip',L.map(q=>`<div>${q[0]}<span>${q[1]}</span></div>`).join(''),n===3?12:n===1?9:8)}
   hello(){if(this.met)return;this.met=true;if(!this.on)this.tip(1)}
   tick(dt,mode){if(mode==='title'){this.met=false;this.show('rtip',null,0)}if(this.on||this.lv)this.level(mode);else this.mode=mode;if(mode==='drive')this.hello();
     if(this.on&&!this.wait&&this.was){this.card()}this.was=this.wait;
