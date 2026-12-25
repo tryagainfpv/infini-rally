@@ -48,7 +48,7 @@ export class Tutorial{
     const y=P.Y[bi],dx=p.x-P.X[bi],dz=p.z-P.Z[bi];this.i=bi;this.s=bi*P.st+dx*Math.sin(y)+dz*Math.cos(y);this.lat=dx*Math.cos(y)-dz*Math.sin(y);this.off=Math.hypot(dx,dz);this.yaw=y}
   ahead(s){return s-this.s}
   // ---------------------------------------------------------------- in
-  start(){const A=this.A,G=A.G;A.stopDemo();A.endRace(true);this.on=true;G.tut=this;this.dead=false;this.lay();this.leash=new Leash;this.told=false;this.called=new Set;this.waits=[];this.ch=0;this.line=null;this.src=null;this.t=0;this.shot='';this.stage='open';this.ctrl='auto';this.done=false;this.car=false;this.own=null;this.onClk=null;this.way=null;this.each=null;this.gf=0;this.ro=0;this.hitT=0;this.fast=0;this.askWas=null;this.traffic=false;this.crashed=false;this.state='';this.eat=false;this.u=null;this.mark=null;this.okay='';this.fade=0;this.route=this.route;this.fadeTo=1;this.fadeV=1/1.6;this.parked=[];this.fr=null;this.shutAsk=null;this.ts=1;this.slow=false;
+  start(){const A=this.A,G=A.G;A.stopDemo();A.endRace(true);this.on=true;G.tut=this;this.dead=false;this.lay();this.leash=new Leash;this.told=false;this.called=new Set;this.waits=[];this.ch=0;this.line=null;this.src=null;this.t=0;this.shot='';this.stage='open';this.ctrl='auto';this.done=false;this.car=false;this.own=null;this.onClk=null;this.way=null;this.each=null;this.gf=0;this.ro=0;this.hitT=0;this.fast=0;this.askWas=null;this.traffic=false;this.crashed=false;this.state='';this.eat=false;this.u=null;this.mark=null;this.okay='';this.fade=0;this.route=this.route;this.fadeTo=1;this.fadeV=1/1.6;this.parked=[];this.fr=null;this.said=new Set;this.out1=this.near1=false;this.shutAsk=null;this.ts=1;this.slow=false;
     this.car0=A.me().key;this.preload();A.snd.start();A.setWorld('Morning',0,1);A.setCar('kestrel',0,0,0);const m=A.me();m.assist.auto=true;G.cam=0;A.radio.met=true;
     this.s=Math.max(10,this.sExit-LEAD);this.pt(this.s,this.lane(this.s),a);m.reset(a.x,a.z,a.yaw);this.go(25);this.where(true);
     // cars coming the other way only, and none near the drone
@@ -64,9 +64,11 @@ export class Tutorial{
     this.cards([[1,4],[0,2]]);await this.explain('c1');this.slow=true;this.cards([[0,6]]);await this.explain('c2');this.slow=true;this.cards([[1,1]]);await this.explain('c3');this.cards();
     // off the highway: told in time to brake for it, whatever the speed
     const go=(k,t)=>this.ask({key:k==='b'?['S']:['A','D'],pad:[k==='b'?'LT':'Left stick'],touch:[]},{key:t,pad:t,touch:t});
-    await this.until(()=>this.ahead(this.sExit)<Math.max(150,sp()*4.6));this.far=()=>this.ahead(this.sExit);this.cards([[0,1]],'Turn off');await this.explain('x1');await this.until(brake(this.sExit,9));go('b','Brake');await this.until(()=>this.ahead(this.sExit)<16||sp()<9.5);go('t','Turn right');await this.until(near(this.sExit,-14));this.ask();this.cards();this.live=true;
+    await this.until(()=>this.ahead(this.sExit)<Math.max(150,sp()*4.6));this.far=()=>this.ahead(this.sExit);this.cards([[0,1]],'Turn off');await this.explain('x1');await this.until(brake(this.sExit,9));go('b','Brake');await this.until(()=>this.ahead(this.sExit)<16||sp()<9.5);go('t','Turn right');await this.until(near(this.sExit,-14));this.out1=true;this.ask();this.cards();this.live=true;
     // on to the dirt, and the hairpin explained while the world waits
-    await this.until(()=>this.ahead(this.sDirt)<-40&&this.ahead(h.s)<Math.max(190,sp()*6.5));this.live=false;this.far=()=>this.ahead(h.s);this.cards([[h.left,0]]);await this.explain('x2','b1','h1');
+    await this.until(()=>this.ahead(this.sDirt)<-40&&this.ahead(h.s)<Math.max(190,sp()*6.5));this.near1=true;this.live=false;this.far=()=>this.ahead(h.s);this.cards([[h.left,0]]);await this.explain('x2','b1','h1');
+    // the co-driver calls it there and then, while there is still road to use
+    this.slow=true;this.called.add(h);A.say([h.left?'l0':'r0']);await this.sleep(1.05);this.slow=false;
     // and now it is all the driver's
     await this.until(brake(h.s,8));this.ask({key:['S'],pad:['LT'],touch:[]},{key:'Brake',pad:'Brake',touch:'Brake'});if(sp()>8)this.say('b2');await this.until(()=>this.ahead(h.s)<20||sp()<6);
     let held=0;this.each=dt=>{if(this.u?.hand>.5&&sp()>3)held+=dt};await this.until(near(h.s,24));this.ask({key:[h.left?'A':'D','Space'],pad:['Left stick','A'],touch:[]},{key:'Turn, and pull the handbrake',pad:'Turn, and pull the handbrake',touch:'Turn, and pull the handbrake'});this.say('h0');await this.until(near(h.e,8));this.each=null;this.ask();this.cards();this.far=null;this.pin=null;
@@ -80,13 +82,18 @@ export class Tutorial{
     if(!gone()){this.ctrl='auto';this.fast=17}await this.until(()=>gone()||this.ahead(near.s)<2,12);this.crashed=true;if(gone()){this.trig=this.own;this.hush();this.ctrl='lock';await this.sleep(1.4);return this.takeBack()}this.trig=A.G.clk;this.ctrl='skid';this.kt=0;this.hitT=0;this.say('s2');
     await this.until(()=>this.hitT>.1&&this.kt>.8&&m.v.length()<2.5||this.kt>5.5);this.ctrl='lock';await this.sleep(.8);await this.takeBack()}
   either(p,f){return Promise.race([p,this.until(f)])}
-  async takeBack(){const A=this.A;await this.say('r0');this.state='rewind';this.ask({key:['R'],pad:['LB'],touch:['Hold here']},{key:'Hold to rewind',pad:'Hold to rewind',touch:'to rewind'},'rw');this.say('r1');
-    await this.until(()=>A.G.clk<=this.trig-1.4||A.hist().length<4);this.state='';this.eat=true;this.ask();this.ctrl='assist';this.where(true);this.leash.clear();await this.explain('r2');if(A.radio.keys()==='touch')A.toast('Later on, rewind is in the pause menu.',5)}
+  // how far short of the next corner the car has to be for everything still to be said about it to fit, with road left to brake
+  room(){const D=id=>this.said.has(id)?0:HOST[id][1]+.3,v=35,sum=l=>l.reduce((t,id)=>t+D(id),0);if(this.stage!=='drive')return 1e9;
+    if(!this.out1)return this.sExit-(175+(sum(['w1','w2'])+sum(['c1','c2','c3','x1'])*SLOW)*v+45);
+    if(this.near1)return this.hair.s-(120+(sum(['x2','b1','h1'])+1)*SLOW*v);return 1e9}
+  async takeBack(){const A=this.A,lim=this.room(),far=()=>{this.where(true);return this.s<=lim};await this.say('r0');this.state='rewind';this.ask({key:['R'],pad:['LB'],touch:['Hold here']},{key:'Hold to rewind',pad:'Hold to rewind',touch:'to rewind'},'rw');this.say('r1');
+    await this.until(()=>A.G.clk<=this.trig-1.4&&far()||A.hist().length<4);if(!far()&&lim<1e8)this.place(Math.max(20,lim),22);this.state='';this.eat=true;this.ask();this.ctrl='assist';this.where(true);this.leash.clear();await this.explain('r2');if(A.radio.keys()==='touch')A.toast('Later on, rewind is in the pause menu.',5)}
   // the player got there first: a real crash is a better lesson than ours
   hit(dv){if(this.stage==='bend'&&!this.crashed&&dv>=7&&this.own==null){this.own=this.A.G.clk;return}if(this.crashed||this.ch||!['drive'].includes(this.stage)||dv<7)return;this.oops(this.A.G.clk)}
   async oops(clk){this.crashed=true;const slow=this.slow;this.slow=false;const L=this.line;this.hush();this.ch=1;this.trig=clk;const ask=this.askWas;this.ask();const was=this.ctrl;this.ctrl='lock';await this.sleep(1.5);await this.takeBack();this.ch=0;this.slow=slow;this.ctrl=was==='auto'?'auto':'assist';if(L){L.t=0;L.over=false;this.line=L}if(ask)this.ask(...ask)}
   // too far across country: back to where it left the road
-  back(){const m=this.A.me(),s=this.leash.i*this.P.st,l=this.lane(s);this.pt(s,l,a);this.pt(s+2,l,b);this.A.putBack([a.x,a.z],[b.x,b.z]);this.where(true);this.leash.clear();this.A.leaving(0);this.told=false}
+  place(s,v){const l=this.lane(s),m=this.A.me();this.pt(s,l,a);this.pt(s+2,l,b);this.A.putBack([a.x,a.z],[b.x,b.z]);if(v)this.go(v);this.where(true)}
+  back(){const m=this.A.me(),s=Math.max(20,Math.min(this.leash.i*this.P.st,this.room())),l=this.lane(s);this.pt(s,l,a);this.pt(s+2,l,b);this.A.putBack([a.x,a.z],[b.x,b.z]);this.where(true);this.leash.clear();this.A.leaving(0);this.told=false}
   async pickRace(){const A=this.A,G=A.G,M=G.M;this.slow=true;await this.say('p1');this.say('p2');this.stage='map';await this.until(()=>!this.line||this.line.t>4.6||G.mode==='map');this.ask({key:['M'],pad:['View'],touch:['Tap here']},{key:'Open the map',pad:'Open the map',touch:'to open the map'},'KeyM');
     const T=W.track,f=nearestRoad(...T.to(12,133)),fin=[f.x,f.z];await this.until(()=>G.mode==='map');this.slow=false;
     // from right here if the roads allow it, otherwise from the nearest place that joins up without turning round
@@ -127,7 +134,7 @@ export class Tutorial{
   drawAsk(){if(!this.askWas)return;const[k,t,act]=this.askWas,d=this.A.radio.keys(),e=$('tutp');this.askD=d;e.textContent='';for(const q of k[d]||[]){const z=document.createElement('kbd');z.textContent=q;e.append(z)}e.append(document.createTextNode(t[d]));e.classList.toggle('tap',d==='touch'&&!!act);e.onpointerdown=d==='touch'&&act?ev=>{ev.preventDefault();if(act==='rw'){try{e.setPointerCapture(ev.pointerId)}catch(q){}this.A.touch.rw=1}else this.A.act(act)}:null;e.onpointerup=e.onpointercancel=()=>{this.A.touch.rw=0};e.classList.remove('hide')}
   cards(l,name){const e=$('tutc');e.textContent='';e.classList.toggle('hide',!l);for(const[left,g]of l||[]){const d=document.createElement('div');d.className='card';d.innerHTML=this.A.noteSvg({left:!!left,g});d.append(document.createTextNode(name||(g?(left?'Left ':'Right ')+g:'Hairpin')));d.append(document.createElement('small'));e.append(d)}this.cardS=null}
   // the next corner, called and shown as it will be in a race
-  notes(){const v=this.A.me().v.length();let n=null;for(const q of this.route?.notes||[])if(q.e>this.s&&q.s-this.s<v*2.5+45){n=q;break}if(!n){if(this.cardS!==0){this.cards();this.cardS=0}this.far=null;return}if(this.cardS!==n.s){this.cards([[n.left,n.g]]);this.cardS=n.s}this.far=()=>n.s-this.s;if(!this.called.has(n)&&!this.line){this.called.add(n);this.A.say([(n.left?'l':'r')+Math.min(6,n.g)])}}
+  notes(){const v=this.A.me().v.length();let n=null;for(const q of this.route?.notes||[])if(q.e>this.s&&q.s-this.s<v*2.5+45){n=q;break}if(!n){if(this.cardS!==0){this.cards();this.cardS=0}this.far=null;return}if(this.cardS!==n.s){this.cards([[n.left,n.g]]);this.cardS=n.s}this.far=()=>n.s-this.s;if(!this.called.has(n)&&!this.line&&n.s-this.s>4){this.called.add(n);this.A.say([(n.left?'l':'r')+Math.min(6,n.g)])}}
   glow(id){for(const e of document.querySelectorAll('.tutg'))e.classList.remove('tutg');if(!id)return;const e=$(id);e.classList.add('tutg');e.scrollIntoView({block:'center'});this.A.menu.aim(id==='mstart'?e:e.querySelector('button'))}
   // which controls on the map panel can be used just now
   ok(e){return this.stage!=='map'||this.A.G.mode!=='map'||!!this.okay&&!!e.closest('#'+this.okay)&&(!this.only||e.dataset.v===this.only)}
@@ -141,7 +148,7 @@ export class Tutorial{
     this.fade+=clamp(this.fadeTo-this.fade,-this.fadeV*dt,this.fadeV*dt);A.gfx.pm.uniforms.uFade.value=this.fade;
     // the map was closed in the middle of the lesson about it: say how to get back to it, and carry on from there
     if(this.stage==='map'&&(this.mark||this.okay)&&!(G.race&&!G.demo)){if(G.mode==='drive'&&!this.shutAsk){this.shutAsk=this.askWas||[];this.slow=true;this.ask({key:['M'],pad:['View'],touch:['Tap here']},{key:'Open the map',pad:'Open the map',touch:'to open the map'},'KeyM')}else if(G.mode==='map'&&this.shutAsk){const w=this.shutAsk;this.shutAsk=null;this.slow=false;this.ask(...w)}}
-    const L=this.line;if(L){L.t+=dt;this.voice(L);if(L.t>=L.d+.25){L.over=true;if(this.src)this.src=null;this.line=null;$('tuts').classList.add('hide')}else if($('tutw').textContent!==HOST[L.id][2]){$('tutw').textContent=HOST[L.id][2];$('tuts').classList.remove('hide')}else $('tuts').classList.remove('hide')}
+    const L=this.line;if(L){L.t+=dt;this.voice(L);if(L.t>=L.d+.25){L.over=true;this.said.add(L.id);if(this.src)this.src=null;this.line=null;$('tuts').classList.add('hide')}else if($('tutw').textContent!==HOST[L.id][2]){$('tutw').textContent=HOST[L.id][2];$('tuts').classList.remove('hide')}else $('tuts').classList.remove('hide')}
     if(this.car&&this.way)this.roll(dt);
     if(['open','drive','bend','after','map'].includes(this.stage)&&!this.state&&G.mode==='drive'){this.where();const m=A.me();const sp=m.v.length();
       if(Math.abs(this.lat)<5)this.onClk=G.clk;
