@@ -6,6 +6,7 @@ import {wx} from './physics.js';
 import {trimMat,fellMat} from './cars.js';
 import {CLIPS} from './clips.js';
 import {EngineAudio} from './engineaudio.js';
+import {TyreAudio} from './tyreaudio.js';
 import {Ground} from './ground.js';
 import {clamp,lerp,sstep} from './util.js';
 const N=1500;
@@ -67,7 +68,7 @@ export class Sound{
     this.me=new EngineAudio(c,bus,true);this.me.onpop=()=>this.popped=.06;this.ot=[new EngineAudio(c,bus),new EngineAudio(c,bus)];
     // silent while the window is in the background, and fully stopped while it is hidden
     if(!this.watch){this.watch=true;addEventListener('blur',()=>this.away=true);addEventListener('focus',()=>this.away=false);document.addEventListener('visibilitychange',()=>{if(this.ctx)document.hidden?this.ctx.suspend():this.ctx.resume()})}
-    this.gd=new Ground(c,out);this.sk=noise('bandpass',1500,5);this.wi=noise('lowpass',500,.3);this.rn=noise('highpass',2600,.4);this.tn=noise('bandpass',620,.55);this.nb=nb;this.voice()}catch(e){this.ctx=null}}
+    this.gd=new Ground(c,out);this.sk=new TyreAudio(c,out);this.so=new TyreAudio(c,out);this.wi=noise('lowpass',500,.3);this.rn=noise('highpass',2600,.4);this.tn=noise('bandpass',620,.55);this.nb=nb;this.voice()}catch(e){this.ctx=null}}
   // the co-driver: short recorded clips, queued back to back
   voice(){return this.vp||(this.vp=(async()=>{try{if(!this.ctx)return false;const r=await fetch('./audio/codriver.mp3');if(!r.ok)throw 0;this.vb=await this.ctx.decodeAudioData(await r.arrayBuffer());return true}catch(e){this.vp=null;return false}})())}
   say(ids,now){if(!this.ctx||!this.cvol)return false;if(!this.vb){this.voice();return false}const c=this.ctx,t=c.currentTime;if(now&&this.vs){for(const s of this.vs)try{s.stop()}catch(e){}this.vq=0}this.vs=(this.vs||[]).filter(s=>s.end>t);let q=Math.max(t+.02,this.vq||0);if(q-t>2.2)return false;
@@ -82,14 +83,17 @@ export class Sound{
     // the car you are in
     const far=1/(1+Math.max(0,dist-7)*.085),cab=inn===2?1.9:inn?1.35:1,W=v.wheels,om=(s.fs===0?W[2].om+W[3].om:s.fs===1?W[0].om+W[1].om:(W[0].om+W[1].om+W[2].om+W[3].om)/2)/2,E=this.me;
     // where the drivetrain meets the sound: engine revs, throttle and boost straight from the physics, gearbox from the driven wheels
-    E.use(v.key);E.set({rpm:v.rpm,red:s.red,throttle:v.thr,boost:v.boost,shaft:om*s.fin,shifting:v.shiftT>0,reverse:v.gear===-1,cabin:cab,level:far*(inn===2?.95:1),tone:inn===2?1500+v.rpm*.16+v.thr*1300:inn===1?4200+v.thr*2500:clamp(9000/(1+Math.max(0,dist-8)*.03),1400,9000),pan:dist>9?side(v,rt)*.8:0,pitch:o.cv?clamp(343/(343+((v.v.x-o.cv.x)*(v.pos.x-cam.x)+(v.v.z-o.cv.z)*(v.pos.z-cam.z))/Math.max(1,dist)),.8,1.25)*clamp(o.rate**.5,.5,1.4):1},dt);this.set(this.ew.gain,inn===2?.07:.22,.2);
+    const dp=o.cv?clamp(343/(343+((v.v.x-o.cv.x)*(v.pos.x-cam.x)+(v.v.z-o.cv.z)*(v.pos.z-cam.z))/Math.max(1,dist)),.8,1.25)*clamp(o.rate**.5,.5,1.4):1;E.use(v.key);E.set({rpm:v.rpm,red:s.red,throttle:v.thr,boost:v.boost,shaft:om*s.fin,shifting:v.shiftT>0,reverse:v.gear===-1,cabin:cab,level:far*(inn===2?.95:1),tone:inn===2?1500+v.rpm*.16+v.thr*1300:inn===1?4200+v.thr*2500:clamp(9000/(1+Math.max(0,dist-8)*.03),1400,9000),pan:dist>9?side(v,rt)*.8:0,pitch:dp},dt);this.set(this.ew.gain,inn===2?.07:.22,.2);
     // the model fires its own pops, flutter and limiter, and lights the exhaust through onpop. The clunk of the gears is added here
     if(v.gear!==this.pg){if(this.pg&&v.gear>0&&active){this.burst({f:150,f2:80,q:1.2,g:.55*cab*.6,d:.07,type:'lowpass'});this.burst({at:.012,f:1900,q:2.5,g:.10*cab,d:.03});}this.pg=v.gear}
     // the two nearest other cars, with distance, side and doppler
     const L=others.map(q=>[q.pos.distanceTo(cam),q]).filter(q=>q[0]<190).sort((a,b)=>a[0]-b[0]).slice(0,2);for(const e of this.ot)if(e.v&&!L.some(q=>q[1]===e.v))e.v=null;for(const[,q]of L)if(!this.ot.some(e=>e.v===q)){const e=this.ot.find(e=>!e.v);if(e){e.v=q;e.use(q.key)}}
     for(const e of this.ot){const q=e.v;if(!q){if(e.key)e.set({rpm:1500,red:7000,throttle:0,level:0},dt);continue}const D=q.pos.distanceTo(cam);let rpm=q.rpm;if(q.kin){const z=q.spec,ew=Math.abs(q.v.length())/z.R*z.fin*9.549;let g=0;while(g<z.gears.length-1&&ew*z.gears[g]>z.red*.88)g++;rpm=Math.max(1000,ew*z.gears[g])}
       const cx=o.cv?o.cv.x:o.free?0:v.v.x,cz=o.cv?o.cv.z:o.free?0:v.v.z,vr=((q.v.x-cx)*(q.pos.x-cam.x)+(q.v.z-cz)*(q.pos.z-cam.z))/Math.max(1,D);e.set({rpm,red:q.spec.red,throttle:q.thr||0,boost:q.kin||q.boost===undefined?(q.thr||0)*clamp(rpm/q.spec.red*1.6-.4,0,1):q.boost,shifting:q.shiftT>0,level:1.15/(1+D*.10+D*D*.0009)*(inn===2?.55:1),tone:clamp((inn===2?2600:9000)/(1+D*.025),700,9000),pan:side(q,rt)*.85,pitch:clamp(343/(343+vr),.8,1.25)},dt)}
-    let a=0,k=0;for(const w of v.wheels)if(w.on){const as=w.surf.asph||0;a+=(1-as)*(sp*.006+w.slip*.012);k+=as*clamp((w.slip-3)*.05,0,.3)}const gw_=this.gd.set(v,sp,this.gvol*1.25*far*(inn===2?.75:1),wx.wet);this.set(this.sk.g.gain,Math.min(k,.35)*far*(.4+this.gvol*1.2));this.set(this.wi.g.gain,Math.min(sp*sp*.0001,.2)*(inn===2?1.3:1)*far);this.set(this.rn.g.gain,wx.wet*(inn===2?.11:.07));
+    // tyres on tarmac: yours, and the nearest other car's
+    const tl=.4+this.gvol*1.2;this.sk.set(v,{level:far*tl*(inn===2?.6:1),tone:inn===2?1900:clamp(12000/(1+Math.max(0,dist-8)*.03),1800,12000),pan:dist>9?side(v,rt)*.8:0,pitch:dp,wet:wx.wet});
+    {const n=L[0];if(n&&n[1].wheels){const D=n[0],q=n[1],cx=o.cv?o.cv.x:o.free?0:v.v.x,cz=o.cv?o.cv.z:o.free?0:v.v.z;this.so.set(q,{level:tl*.95/(1+D*.09+D*D*.001)*(inn===2?.4:1),tone:clamp((inn===2?1700:12000)/(1+D*.03),900,12000),pan:side(q,rt)*.85,pitch:clamp(343/(343+((q.v.x-cx)*(q.pos.x-cam.x)+(q.v.z-cz)*(q.pos.z-cam.z))/Math.max(1,D)),.8,1.25),wet:wx.wet})}else this.so.set(null)}
+    let a=0;for(const w of v.wheels)if(w.on){const as=w.surf.asph||0;a+=(1-as)*(sp*.006+w.slip*.012)}const gw_=this.gd.set(v,sp,this.gvol*1.25*far*(inn===2?.75:1),wx.wet);this.set(this.wi.g.gain,Math.min(sp*sp*.0001,.2)*(inn===2?1.3:1)*far);this.set(this.rn.g.gain,wx.wet*(inn===2?.11:.07));
     if(gw_.dirt>.1&&sp>7&&R()<dt*Math.min(12,sp*.4))this.burst({f:300+R()*900,q:.7,g:(.06+R()**3*.5)*this.gvol*Math.min(1,a*2)*far,d:.025+R()*.045,a:.003})}
   thump(dv){if(!this.ctx||!this.on)return;const c=this.ctx,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain(),t=c.currentTime,k=clamp(dv*.07,.08,.9);s.buffer=this.nb;f.type='lowpass';f.frequency.setValueAtTime(900+dv*140,t);f.frequency.exponentialRampToValueAtTime(90,t+.3);g.gain.setValueAtTime(k*2.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.35);s.connect(f).connect(g).connect(this.out);s.start(t,Math.random(),.4)}
   // cars going by on the highway: tyre roar that swells and drops in pitch as each one passes

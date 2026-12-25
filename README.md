@@ -86,6 +86,7 @@ Touch controls appear on phones and tablets.
 | `js/gfx.js`, `js/fx.js` | Rendering, dust, sound mixing |
 | `js/enginedsp.js` | Engine sound: every cylinder, pipe, turbo and pop. `FEEL` sets the balance of the layers, `CARS` the engines |
 | `js/engineaudio.js` | Feeds the engine sound from the physics |
+| `js/tyredsp.js`, `js/tyreaudio.js` | Tyre squeal on tarmac, in layers, one voice per wheel, and its link to the physics |
 | `js/ground.js` | Surface sounds |
 | `js/race.js`, `js/net.js`, `js/invite.js` | Races and AI, multiplayer, race invites |
 | `js/radio.js`, `js/songs.js` | The radio and its playlist |
