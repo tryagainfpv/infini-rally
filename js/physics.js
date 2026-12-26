@@ -11,8 +11,8 @@ export const SURF={asphalt:[1.08,.12,.145,.86,.012,0,31],dirt:[.80,.22,.25,.95,.
 export function surfaceAt(x,z,y,out){const up=out.deck=!!deckAt(x,z,y);if(up){for(let i=0;i<7;i++)out[i]=SURF.asphalt[i];if(wx.wet){out[0]*=1-wx.wet*.24;out[1]*=1+.2*wx.wet;out[2]*=1+.15*wx.wet;out[5]=Math.min(1,out[5])}out.name='asphalt';out.on=1;out.asph=1;return out}const d=roadDist(x,z),kd=roadKind(x,z),a=Math.min(kd,1),hw=halfW(kd),on=1-sstep(hw-.2,hw+.8,d);
   let off=SURF.grass,name='grass';if(y<1.1){off=SURF.sand;name='sand'}else if(out.ny<.78){off=SURF.rock;name='rock'}else if(forestAt(x,z)>.45){off=SURF.forest;name='forest'}
   for(let i=0;i<7;i++)out[i]=lerp(off[i],lerp(SURF.dirt[i],SURF.asphalt[i],a),on);if(wx.wet){const w=wx.wet;out[0]*=1-w*lerp(.15,.24,on*a);out[1]*=1+.2*w;out[2]*=1+.15*w;out[5]=Math.min(1,out[5]+.22*w*(1-on*a))}out.name=on>.5?(a>.5?'asphalt':'dirt'):name;out.on=on;out.asph=on*a;return out}
-// session rules. wet: rain, 0 to 1. arc: 1 arcade handling, 0 simulation. AI and players share them.
-export const wx={wet:0,arc:0};
+// session rules. wet: rain, 0 to 1. arc: 1 arcade handling, which is what everyone drives. The Simulation setup (tune.sim) opts one car out of it.
+export const wx={wet:0,arc:1};
 export const broken=[];       // obstacles snapped so far, oldest first
 export function snap(o,nx,nz,v){o.gone=true;broken.push({o,nx,nz,v})}
 // Pacejka's Magic Formula, scaled so the peak sits at slip 1. k is what is left of the peak in a full slide; it sets the shape factor C,
@@ -22,6 +22,7 @@ export const TUN={};const BRK=[.24,.30],PLOW=.30;
 export const pressureGrip=(psi,opt)=>1-.13*Math.min(2.2,((psi-opt)/11)**2);
 
 export class Vehicle{
+  get arc(){return wx.arc&&!this.tune.sim?1:0}
   constructor(spec,key){this.key=key;this.spec=spec;this.pos=new V;this.q=new THREE.Quaternion;this.v=new V;this.w=new V;this.tune=defaultTune(spec);
     this.ctl={throttle:0,brake:0,steer:0,hand:0};this.assist={abs:true,align:.85,auto:true};this.events=[];this.obs=[];
     const s=spec,wd=s.wd??.52;this.zc=s.ra+(s.fa-s.ra)*wd; // centre of mass along z
@@ -41,8 +42,8 @@ export class Vehicle{
     f.set(0,0,1).applyQuaternion(this.q);l.set(1,0,0).applyQuaternion(this.q);
     const vf=f.dot(this.v),spd=this.v.length(),yr=this.w.y;
     // steering: caster pulls the wheels toward the direction of travel, the driver adds slip on top
-    const beta=vf>3?Math.atan2(l.dot(this.v)+yr*(s.fa-this.zc),Math.max(vf,1)):0,al=(wx.arc&&this.human?0:this.assist.align)*sstep(3,12,vf); // arcade never steers for the player
-    const lim=wx.arc&&this.human?lerp(.6,.2,sstep(5,34,spd)):lerp(.62,.3,sstep(5,30,spd)),tgt=clamp(beta*al+c.steer*lim,-.68,.68);
+    const beta=vf>3?Math.atan2(l.dot(this.v)+yr*(s.fa-this.zc),Math.max(vf,1)):0,al=(this.arc&&this.human?0:this.assist.align)*sstep(3,12,vf); // arcade never steers for the player
+    const lim=this.arc&&this.human?lerp(.6,.2,sstep(5,34,spd)):lerp(.62,.3,sstep(5,30,spd)),tgt=clamp(beta*al+c.steer*lim,-.68,.68);
     this.st=(this.st||0)+clamp(tgt-(this.st||0),-4.5*DT,4.5*DT);
     // reverse and gears
     let th=c.throttle,br=c.brake;if(this.hold){this.gear=1;br=1;c.hand=1;this.v.x*=.8;this.v.z*=.8}
@@ -103,21 +104,21 @@ export class Vehicle{
       w.Fz=Fz;w.on=Fz>0;let Fx=0,Fy=0;
       if(w.on){
         w.surf.ny=n.y;const S=surfaceAt(cp.x,cp.z,gy,w.surf);
-        if(!w.front&&!wx.arc)S[0]*=1-(s.fs?.07:.025)*(1-S.asph);
-        if(wx.arc){const o=S.on;S[0]=lerp(Math.max(S[0]*1.45,1.06*(1-.14*wx.wet)),S[0]*lerp(1.48,1.24,S.asph),o)*(w.front?1:lerp(1.05,1.10,S.asph));S[2]*=lerp(1,.88,S.asph);S[3]=lerp(S[3],1,.8);S[4]*=lerp(.4,.8,o)}
+        if(!w.front&&!this.arc)S[0]*=1-(s.fs?.07:.025)*(1-S.asph);
+        if(this.arc){const o=S.on;S[0]=lerp(Math.max(S[0]*1.45,1.06*(1-.14*wx.wet)),S[0]*lerp(1.48,1.24,S.asph),o)*(w.front?1:lerp(1.05,1.10,S.asph));S[2]*=lerp(1,.88,S.asph);S[3]=lerp(S[3],1,.8);S[4]*=lerp(.4,.8,o)}
         t2.addScaledVector(n,-t2.dot(n)).normalize();l.crossVectors(n,t2);
         const vx=vc.dot(t2),vy=vc.dot(l),soft=1+(28-psi)*.018,sig=.28*soft;
         w.sx=clamp((w.sx+h*(w.om*R-vx)/sig)/(1+h*Math.abs(vx)/sig),-3,3);w.sy=clamp((w.sy-h*vy/sig)/(1+h*Math.abs(vx)/sig),-2,2);
         const kx=w.sx/(S[1]*soft**.5),ky=w.sy/(S[2]*soft),sl=Math.hypot(kx,ky)+1e-6;
         const load=1-.12*(Fz/w.F0-1),grip=S[0]*pressureGrip(psi,S[6])*clamp(load,.6,1.12)*(w.flat?.55:1)*(gy<-.05?.8:1),Fm=grip*Fz*slipCurve(sl,S[3]);
-        Fx=Fm*kx/sl;Fy=Fm*ky/sl;if(br>.05&&Fx*vx<0)Fx*=1+br*(BRK[wx.arc?1:0]+S[5]*.16);
+        Fx=Fm*kx/sl;Fy=Fm*ky/sl;if(br>.05&&Fx*vx<0)Fx*=1+br*(BRK[this.arc?1:0]+S[5]*.16);
         // on loose ground a sliding tyre ploughs up a bank and leans on it, so a big angle still slows and holds the car
         {const vs=Math.hypot(w.om*R-vx,vy),pl=S[5]*PLOW*Fz*sstep(1.1,3.5,sl)*Math.min(1,Math.abs(vy)/5);if(pl>1&&vs>.1)Fy-=pl*vy/vs}w.sl=sl;w.slip=Math.hypot(w.om*R-vx,vy);w.vx=vx;w.vy=vy;
         const low=1-sstep(.3,2.5,Math.abs(vx)+Math.abs(vy));Fy-=low*clamp(vy*4000,-Fz*.4,Fz*.4);if(low>0&&th<.05&&Math.abs(w.om*R)<1)Fx-=low*clamp(vx*2500,-Fz*.12,Fz*.12);
         const drag=S[4]*(1+(24-Math.min(psi,24))*.02*(S.asph>.5?1:-.4))*Fz*(w.flat?3:1)*clamp(vx,-1,1);
         F.addScaledVector(t2,Fx-drag);F.addScaledVector(l,Fy);
         // horizontal load enters a little above the contact patch (roll centre)
-        t3.copy(r).addScaledVector(up,.1);TQ.add(cross(t3,t2,Fx-drag));t3.addScaledVector(up,wx.arc?.2:.06);TQ.add(cross(t3,l,Fy));
+        t3.copy(r).addScaledVector(up,.1);TQ.add(cross(t3,t2,Fx-drag));t3.addScaledVector(up,this.arc?.2:.06);TQ.add(cross(t3,l,Fy));
         const dep=-gy;if(dep>0){const k=Math.min(dep,.9)*m*.022;F.addScaledVector(vc,-k*(1+vc.length()*.35));w.water=dep}else w.water=0;
         w.gy=gy;
       }else{w.sx*=.98;w.sy*=.98;w.sl=0;w.slip=0;w.water=0}
@@ -143,7 +144,7 @@ export class Vehicle{
     return -vn;
   }
   kick(rr,d,j){this.v.addScaledVector(d,j/this.spec.mass);const t=new V().crossVectors(rr,d).multiplyScalar(j).applyQuaternion(ql.copy(this.q).invert());t.x/=this.I.x;t.y/=this.I.y;t.z/=this.I.z;this.w.add(t.applyQuaternion(this.q))}
-  smash(o,p,nn){const a=p.clone().sub(this.pos),vn=-new V().crossVectors(this.w,a).add(this.v).dot(nn);if(vn<o.brk)return false;snap(o,-nn.x,-nn.z,vn);this.kick(a,nn,1100*o.loss*(wx.arc?.6:1));this.hit(p,nn,o.loss*1.7,o.kind==='tree'?'tree':'pole',o);return true}
+  smash(o,p,nn){const a=p.clone().sub(this.pos),vn=-new V().crossVectors(this.w,a).add(this.v).dot(nn);if(vn<o.brk)return false;snap(o,-nn.x,-nn.z,vn);this.kick(a,nn,1100*o.loss*(this.arc?.6:1));this.hit(p,nn,o.loss*1.7,o.kind==='tree'?'tree':'pole',o);return true}
   hit(p,nn,dv,type,o){if(dv<1.2)return;const lp=p.clone().sub(this.pos).applyQuaternion(ql.copy(this.q).invert()),ln=nn.clone().applyQuaternion(ql);this.events.push({type,p:p.clone(),lp,ln,dv,o});
     if(dv>5&&this.assist.hurt!==false){this.dmg.body=Math.min(1,this.dmg.body+dv*.008);if(lp.z>this.spec.fa-this.zc)this.dmg.engine=Math.min(1,this.dmg.engine+(dv-5)*.012);
       if(dv>8)for(const w of this.wheels)if(Math.hypot(w.lx-lp.x,w.lz-lp.z)<.9)w.toe=clamp(w.toe+(Math.random()-.5)*dv*.0028,-.06,.06)}}

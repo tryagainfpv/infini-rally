@@ -1,4 +1,3 @@
-import './filefetch.mjs';
 // Handling tests on a flat test pad: same manoeuvres that tyre and car magazines use
 import * as THREE from 'three';
 import {W} from '../js/world.js';import {CARS,ORDER,defaultTune} from '../js/specs.js';

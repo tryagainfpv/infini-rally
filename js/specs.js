@@ -34,4 +34,4 @@ export const CARS={
 };
 for(const k in CARS){CARS[k].key=k;Object.assign(CARS[k],MODELS[k]||SHAPES[k])}
 export const ORDER=['kestrel','juno','sorano','orrin','vanguard','solstice','aurelia','corvo','lierre','borealis','calder','halvard','cuneo','zest','solenne','zuffen','merle','pip','bastion'];
-export const defaultTune=s=>({pf:24,pr:24,ride:0,spring:1,damp:1,arbF:1,arbR:1,bias:.62,lock:s.lock,gear:1,tc:.3});
+export const defaultTune=s=>({pf:24,pr:24,ride:0,spring:1,damp:1,arbF:1,arbR:1,bias:.62,lock:s.lock,gear:1,tc:.3,sim:0});

@@ -12,7 +12,7 @@ An open-world, cel-shaded rally game that runs in the browser. No build step and
 - Fourteen villages, an airfield with a runway and hangars you can drive into, and a drift park
 - An abandoned speedway with a figure-8, and hidden cars in barns
 - 19 original cars, modelled in Blender, with 6 liveries each, crumple damage and parts that come off
-- Pacejka tyre model, suspension and tyre pressure tuning, ready-made setups, Arcade and Sim handling
+- Pacejka tyre model, suspension and tyre pressure tuning, ready-made setups, arcade handling with a Simulation setup for realistic grip and drifting
 - Waypoints: pick any spot on the map and be guided there, turn by turn
 - A stage editor on the map, AI drivers, a spoken co-driver, ghosts, and rewind in single player
 - Highway traffic in nine civilian models, and other rally cars out on the lanes, in single player
@@ -39,7 +39,7 @@ Then open http://localhost:8080. Opening `index.html` straight from disk won't w
 
 ## Radio
 
-Seventeen songs play in the car. On a controller, D-pad **up** turns the radio on or off, **right** skips and **left** restarts the song (press it twice for the one before). On a keyboard use `P`, `]` and `[`. On a phone it is in the pause menu. Volume is under Options, Sound.
+Seventeen songs play in the car, always on shuffle. On a controller, D-pad **up** turns the radio on or off, **right** skips and **left** restarts the song (press it twice for the one before). On a keyboard use `P`, `]` and `[`. On a phone it is in the pause menu. Volume is under Options, Sound.
 
 To add a song, put the mp3 in `audio/radio/` and add a line to `js/songs.js`.
 
@@ -97,7 +97,7 @@ Touch controls appear on phones and tablets.
 | `js/places.js`, `js/placeart.js` | The airfield and drift park: where everything stands, and drawing it |
 | `js/pack.js` | Keeps the scenery small in memory |
 | `js/physics.js`, `js/setups.js` | Tyres, suspension, drivetrain, setups |
-| `cars/models.bin`, `js/models.js` | The modelled cars, exported from Blender, and their loader |
+| `js/modeldata.js`, `js/models.js` | The modelled cars, exported from Blender, and their loader |
 | `js/shapes.js`, `js/body.js`, `js/cars.js` | Design sheets for the other cars, body surfaces, assembly and damage |
 | `js/liveries.js`, `js/specs.js` | Paint schemes, car data |
 | `js/gfx.js`, `js/fx.js` | Rendering, dust, sound mixing |
@@ -139,7 +139,7 @@ Run `npm install` first. The lobby, race and car-sheet scripts also need Chrome;
 | `npm run plan-roads` | Re-plans the whole road network. Takes an hour or more; `RESUME=1` picks up from the last saved stage |
 | `node tests/cars.mjs` | Every car in the garage, on the road and in a crash |
 | `node tools/car-look.mjs out 0 kestrel` | Photographs cars inside the game |
-| `python3 tools/pack-cars.py folder` | Packs exported models into `cars/models.bin` |
+| `python3 tools/pack-cars.py folder` | Packs exported models into `js/modeldata.js` |
 | `node tools/car-sheet.mjs kestrel,merle 0 f,3f,s cars.png` | Renders cars from set angles |
 
 See [THIRD_PARTY.md](THIRD_PARTY.md) for the libraries and other work used.

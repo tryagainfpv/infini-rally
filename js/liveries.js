@@ -33,7 +33,7 @@ Object.assign(RAW,PAINT);export const LIVERIES=Object.fromEntries(Object.entries
 export const hex=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255);
 const FONT='"Saira Condensed","Arial Narrow",sans-serif',lum=h=>{const[r,g,b]=hex(h);return r*.3+g*.59+b*.11};
 export function atlas(s,cw){const k=cw/2048,z0=s.zR-.16,z1=s.zF+.16,ppm=cw/(z1-z0),SH=s.roof+.04-.1,vs=640*k/SH,H=Math.round(2672*k),ts=440*k/1.06,FH=s.mesh?s.roof:Math.max(...s.belt.map(b=>b[1]))+.16-.1,fv=512*k/FH,fu=cw/2/2.2;
-  return{cw,H,ppm,vs,k,FH,ts,side:(x,y,z)=>[x>0?(z1-z)*ppm:(z-z0)*ppm,(x>0?0:640*k)+(s.roof+.04-y)*vs],top:(x,z)=>[(z-z0)*ppm,1280*k+440*k-x*ts],front:(x,y)=>[(x+1.1)*fu,2160*k+(FH+.1-y)*fv],rear:(x,y)=>[cw/2+(1.1-x)*fu,2160*k+(FH+.1-y)*fv],fu,fv}}
+  return{cw,H,ppm,vs,k,FH,ts,z0,z1,y0:s.roof+.04,side:(x,y,z)=>[x>0?(z1-z)*ppm:(z-z0)*ppm,(x>0?0:640*k)+(s.roof+.04-y)*vs],top:(x,z)=>[(z-z0)*ppm,1280*k+440*k-x*ts],front:(x,y)=>[(x+1.1)*fu,2160*k+(FH+.1-y)*fv],rear:(x,y)=>[cw/2+(1.1-x)*fu,2160*k+(FH+.1-y)*fv],fu,fv}}
 export function paint(s,L,A){
   const cv=document.createElement('canvas');cv.width=A.cw;cv.height=A.H;const g=cv.getContext('2d',{willReadFrequently:true}),k=A.k,P=s.mesh?outline(s):profile(s),ink='#17181a',F=s.zF+.1,R=s.zR-.1,lo=s.sill,mid=P.belt(0),top=s.roof+.04,RN=rng(L.no*31+s.zF*1000);g.fillStyle=L.base;g.fillRect(0,0,A.cw,A.H);
   const poly=(pts,col)=>{g.fillStyle=col;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.fill()},line=(pts,w,col=ink,cl)=>{g.strokeStyle=col;g.lineWidth=w*A.ppm;g.lineJoin='round';g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));cl&&g.closePath();g.stroke()};

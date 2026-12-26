@@ -1,4 +1,4 @@
-// The radio's playlist, in playing order: file in audio/radio, title on screen, volume trim so every song sits at the same level.
+// The radio's songs. It shuffles them: file in audio/radio, title on screen, volume trim so every song sits at the same level.
 // To add a song, drop the mp3 in audio/radio and add a line here.
 export const SONGS=[
  ["rally-point.mp3", "Rally Point", 0.98],

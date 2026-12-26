@@ -15,7 +15,7 @@ await B.click('#u2');await B.fill('#code','zzzz');await B.click('#jgo');await w(
 await B.fill('#code',code.toLowerCase());await B.click('#jgo');await w(3200);console.log('Ben joins',JSON.stringify(await st(B)));
 await C.click('#blist button');await w(3200);console.log('Cy joins from list',JSON.stringify(await st(C)));console.log('Ana now',JSON.stringify(await st(A)));await A.evaluate(()=>draw());await A.screenshot({path:new URL('./out/s2.png',import.meta.url).pathname});
 console.log('guest tries to start:',await B.evaluate(()=>{G.startRace({cps:G.W.track.cps,loop:true,laps:1,fill:true,skill:.9});return[!!G.race,document.getElementById('sub').textContent]}));
-await A.evaluate(()=>{G.save.arc=0;G.save.wet=1;document.getElementById('m4').click()});await w(1500);
+await A.evaluate(()=>{G.save.wet=1;document.getElementById('m4').click()});await w(1500);
 // invites: Ben reads the details and joins with the keyboard, Cy declines with a gamepad while driving
 const iv=p=>p.evaluate(()=>[G.mode,document.getElementById('inv').className,document.getElementById('invn').textContent,document.getElementById('invs').textContent]),pic=async(p,n)=>{await p.evaluate(()=>draw());await p.screenshot({path:new URL('./out/'+n+'.png',import.meta.url).pathname})};
 console.log('invited',await iv(A),await iv(B),await iv(C));await pic(B,'inv-card');

@@ -5,14 +5,15 @@ import {clamp,lerp,sstep,rng} from './util.js';
 import {build,decal,profile} from './body.js';
 import {LIVERIES,atlas,paint,hex} from './liveries.js';
 import {EXTRA,OPEN} from './secret.js';
-import {part as meshPart,trimGeo,skinGeo,glassGeo,outline} from './models.js';
+import {part as meshPart,trimGeo,skinGeo,SKIN,glassGeo,outline} from './models.js';
 export {LIVERIES};
 
 const VS=`varying vec3 vN;attribute float dmg;varying vec3 vP,vV,vL;varying vec2 vU;varying float vG;void main(){vN=mat3(modelMatrix)*normal;vL=position;vU=uv;vG=dmg;vec4 m=modelMatrix*vec4(position,1.);vP=m.xyz;vV=(modelViewMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
 export const NRM=`vec3 fN(vec3 v){vec3 c=cross(dFdx(v),dFdy(v));float l=length(c);if(!(l>1e-20))return vec3(0.,1.,0.);return (vec4(c/l,0.)*viewMatrix).xyz;}
 vec3 sN(vec3 f,vec3 s,float g){float l=dot(s,s);if(!(l>.04))return f;s/=sqrt(l);if(dot(s,f)<0.)s=-s;vec3 m=mix(s,f,smoothstep(.02,.16,g));return m/max(length(m),1e-4);}
 vec3 shine(vec3 c,vec3 n,vec3 p,float sh,float k){vec3 v=normalize(uEye-p),r=reflect(-v,n);float s=max(dot(r,uSun),0.);c+=uSunC*(smoothstep(.955,.965,s)*.42)*sh*k;float f=pow(1.-max(dot(v,n),0.),3.);c=mix(c,mix(uHor,uTop,smoothstep(0.,.5,r.y))*1.02,(f*.5+smoothstep(.30,.34,r.y)*(1.-smoothstep(.52,.56,r.y))*.13)*k);return c;}`;
-const bodyMat=map=>mat(VS,NRM+`uniform sampler2D map,uDet;uniform float uMud,uRust;varying vec3 vP,vV,vL,vN;varying vec2 vU;varying float vG;void main(){vec3 n=sN(fN(vV),vN,vG);vec3 c=texture(map,vU).rgb;float d=texture(uDet,vL.zy*.7+vL.x*.3).a,d2=texture(uDet,vL.zy*2.3+vL.x).g;
+const VR=VS.replace('attribute float dmg;','attribute float dmg;attribute vec3 rp,rn;varying vec3 vRP,vRN;').replace('vU=uv;','vU=vec2(0.);vRP=rp;vRN=rn;');
+const bodyMat=(map,sk='')=>mat(sk?VR:VS,NRM+sk+`uniform sampler2D map,uDet;uniform float uMud,uRust;varying vec3 vP,vV,vL,vN;varying vec2 vU;varying float vG;void main(){vec3 n=sN(fN(vV),vN,vG);vec3 c=${sk?'skin(map)':'texture(map,vU).rgb'};float d=texture(uDet,vL.zy*.7+vL.x*.3).a,d2=texture(uDet,vL.zy*2.3+vL.x).g;
  float bare=smoothstep(.35,.7,vG+(d-.5)*.7)*step(.5,uRust);c=mix(c,mix(vec3(.52,.53,.55),vec3(.46,.25,.14),uRust)*(.8+.4*d2),bare*.85);if(uRust>.5){c=mix(c,vec3(dot(c,vec3(.33))),.35)*.9;float ru=smoothstep(.42,.60,d*.55+d2*.35+(1.-vL.y)*.10);c=mix(c,vec3(.44,.23,.13)*(.7+.6*d2),ru);}c*=1.-mix(.10,.3,step(.5,uRust))*smoothstep(.1,.8,vG);
  float m=uMud*(1.25-smoothstep(.15,1.15,vL.y)*1.05)+(d-.5)*.55+(d2-.5)*.25;m=smoothstep(.3,.42,m)*step(.02,uMud);c=mix(c,vec3(.45,.34,.22)*(.85+.3*d2),m*.93);float sh=shadowAt(vP,n);
  if(!gl_FrontFacing){gl_FragColor=vec4(fog(cel(vec3(.10,.10,.11),n,sh),vP),.5);return;}
@@ -118,7 +119,7 @@ export class CarModel{
     if(EXTRA[key])EXTRA[key]({m:this,T,B,GL,s,P,base,ac,a2,dk,bk,ch,COL,part});}
     // ---- assemble
     const caster=gfx?m=>gfx.caster(m):m=>m;this.casts=[];const add=(g,m,cast=true)=>{const me=new THREE.Mesh(g,m);if(cast&&gfx){caster(me);this.casts.push(me)}this.root.add(me);return me};
-    this.bodyM=bodyMat(tex);this.glassM=glassMat();const pal=M&&s.pal.map(c=>c==='base'?base:c==='a'?ac:c==='b'?a2:c);this.body=add(M?skinGeo(meshPart(M,'B'),A):B.geo(),this.bodyM);this.trim=add(T.build(),trimMat);this.shell=M?add(trimGeo(meshPart(M,'T'),pal),trimS):null;this.crew=add(crew.build(),trimMat);this.glass=add(M?glassGeo(meshPart(M,'GL')):GL.geo(),this.glassM,false);this.glass.renderOrder=50;
+    this.bodyM=bodyMat(tex,M?SKIN(A):'');this.glassM=glassMat();const pal=M&&s.pal.map(c=>c==='base'?base:c==='a'?ac:c==='b'?a2:c);this.body=add(M?skinGeo(meshPart(M,'B')):B.geo(),this.bodyM);this.trim=add(T.build(),trimMat);this.shell=M?add(trimGeo(meshPart(M,'T'),pal),trimS):null;this.crew=add(crew.build(),trimMat);this.glass=add(M?glassGeo(meshPart(M,'GL')):GL.geo(),this.glassM,false);this.glass.renderOrder=50;
     this.parts=M?M.parts.map(([n,name,at,hp])=>({name,at,hp,m:add(trimGeo(meshPart(M,n),pal),trimS),on:true})):parts.map(p=>({...p,m:add(p.g.build(),trimMat),on:true}));
     this.defo=[this.body,this.trim,...(this.shell?[this.shell]:[]),this.glass,...this.parts.map(p=>p.m)].map(m=>{const a=m.geometry.attributes.position;a.setUsage(THREE.DynamicDrawUsage);return{m,a,rest:a.array.slice(),d:new Float32Array(a.array.length)}});
     this.steer=new THREE.Group;const sg=new Geo;for(let i=0;i<14;i++){const a=i/14*6.283,b=(i+1)/14*6.283;sg.cyl([Math.cos(a)*wheelR,Math.sin(a)*wheelR,0],[Math.cos(b)*wheelR,Math.sin(b)*wheelR,0],.016,.016,5,this.woody?[.50,.30,.17]:i===3?[.85,.2,.16]:bk,false)}for(const a of[.1,3.04,4.71])sg.box(Math.cos(a)*.075,Math.sin(a)*.075,0,Math.abs(Math.cos(a))*.07+.012,Math.abs(Math.sin(a))*.07+.012,.006,[.5,.5,.52]);const sm=new THREE.Mesh(sg.build(),trimMat);this.steer.add(sm);this.steerM=sm;this.steer.position.set(dx,dy+.035,dz-.2);this.steer.rotation.x=.38;this.root.add(this.steer);
