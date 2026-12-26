@@ -1,0 +1,10 @@
+// The modelled cars: in the garage, on the road, in the cockpit, in a crash and in a race
+import {b,srv,boot} from './common.mjs';let bad=0;const ok=(n,c,x)=>{if(!c)bad++;console.log(c?'ok  ':'FAIL',n,x===undefined?'':JSON.stringify(x))};
+const p=await boot(1200,700);p.on('pageerror',e=>{bad++;console.log('ERR',e.message,e.stack?.split('\n')[1])});const R=(f,a)=>p.evaluate(f,a),run=s=>R(s=>{let t=performance.now();for(let i=0;i<s*30;i++){t+=33;G.step(1/30,t)}},s),pic=async n=>{await R(()=>draw());await p.screenshot({path:new URL('./out/',import.meta.url).pathname+n+'.png',timeout:90000})};
+await R(()=>document.getElementById('h3').click());ok('nineteen in the garage, and no truck',await R(()=>document.querySelectorAll('#cars button').length===19&&!/Titan/.test(document.getElementById('gar').textContent)));await pic('cars-garage');await R(()=>document.getElementById('gclose').click());
+await R(()=>{document.getElementById('h1').click();document.getElementById('s1').click();G.save.npc=0;G.save.traf=0});await run(.4);console.log('    mode',await R('G.mode'));
+const ks=process.argv[2]?process.argv[2].split(','):await R(async()=>(await import('/js/specs.js')).ORDER);
+for(const k of ks){await R(k=>{const s=G.W.spawn;G.setCar(k,s.x,s.z,s.yaw);G.cams.snap=true;G.cam=0},k);await run(.6);const y=await R(()=>G.model.root.position.y-0);await R(()=>G.keys.add('g'));let v=0;for(let i=0;i<3;i++){await run(1);v=Math.max(v,await R(()=>G.me.v.length()*3.6))}await R(()=>G.keys.clear());ok(k+' drives',v>25,Math.round(v))}
+await R(()=>{const s=G.W.spawn;G.setCar('sorano',s.x,s.z,s.yaw);G.cams.snap=true;G.cam=G.CAMS.indexOf('Cockpit')});await run(.5);await pic('cars-cockpit');
+await R(()=>{const m=G.model;for(let i=0;i<6;i++)m.dent(.5,.6,2.0,-.3,0,-1,.28);const n=m.loosen(.9,.9,.6,30).length;window.LN=n;G.cam=0;G.cams.snap=true});await run(.3);await pic('cars-crash');ok('panels crumple and parts come off',await R(()=>LN>0&&G.model.defo[0].d.some(v=>Math.abs(v)>.1)),await R('LN'));
+console.log(bad?bad+' failed':'all passed');await b.close();srv.close();process.exit(bad?1:0);

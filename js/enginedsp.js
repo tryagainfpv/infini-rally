@@ -27,6 +27,8 @@ export const CARS={
  dozy:{name:'Dozy',red:7000,idle:850,fire:I4,run:[.6,.7,.64,.75],tail:2.3,body:[[98,2.2,1.3],[290,2.2,1.2],[880,1.8,.9]],turbo:1.3,pops:1.1,whine:.8},
  lumen:{name:'Lumen',red:12000,idle:0,ev:1,fire:[0],run:[.5],tail:1,body:[[100,2,1]],turbo:0,pops:0,whine:0}
 };
+// cars that share a voice
+for(const[k,v]of Object.entries({cuneo:'vesper',aurelia:'dozy',lierre:'kestrel',borealis:'corvo',solstice:'dozy',vanguard:'kestrel',zuffen:'skarn',titan:'marrow'}))CARS[k]={...CARS[v]};
 // the balance of the layers, 1 is neutral. growl: low uneven throb. bark: how hard the pipe tears. rasp: bright edge. rough: how
 // different each firing is. The rest speak for themselves
 export const FEEL={growl:1.1,bark:1.9,rasp:1.7,rough:1.5,intake:1.3,turbo:1.2,whine:1.2,pops:1.8,mech:1.4};

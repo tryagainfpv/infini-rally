@@ -2,7 +2,7 @@
 // Two of them, the hill-climber and the buggy, have no closed body at all and are built here from scratch.
 import * as THREE from 'three';
 import {clamp,lerp} from './util.js';
-export const SECRET=['vesper','marrow','tuck','hearse','skarn','dozy','lumen'];
+export const SECRET=['vesper','marrow','tuck','hearse','skarn','dozy','lumen','titan'];
 const bar=(c,y,h,a,b,o=.012)=>['c',c,o,-a,y+h,a,y+h,b,y,-b,y];
 const ring=(c,o,u,y,r,W,n=16)=>['m',c,o,...Array.from({length:n},(_,i)=>[u+Math.cos(i/n*6.283)*r/W,y+Math.sin(i/n*6.283)*r]).flat()];
 export const SHEETS={

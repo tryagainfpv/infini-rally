@@ -11,7 +11,7 @@ An open-world, cel-shaded rally game that runs in the browser. No build step and
 - Cabins with driveways, sheds and firewood along the country roads
 - Fourteen villages, an airfield with a runway and hangars you can drive into, and a drift park
 - An abandoned speedway with a figure-8, and hidden cars in barns
-- 12 original cars with 6 liveries each, crumple damage and parts that come off
+- 19 original cars, modelled in Blender, with 6 liveries each, crumple damage and parts that come off
 - Pacejka tyre model, suspension and tyre pressure tuning, ready-made setups, Arcade and Sim handling
 - Waypoints: pick any spot on the map and be guided there, turn by turn
 - A stage editor on the map, AI drivers, a spoken co-driver, ghosts, and rewind in single player
@@ -97,7 +97,8 @@ Touch controls appear on phones and tablets.
 | `js/places.js`, `js/placeart.js` | The airfield and drift park: where everything stands, and drawing it |
 | `js/pack.js` | Keeps the scenery small in memory |
 | `js/physics.js`, `js/setups.js` | Tyres, suspension, drivetrain, setups |
-| `js/shapes.js`, `js/body.js`, `js/cars.js` | Car design sheets, body surfaces, assembly and damage |
+| `cars/models.bin`, `js/models.js` | The modelled cars, exported from Blender, and their loader |
+| `js/shapes.js`, `js/body.js`, `js/cars.js` | Design sheets for the other cars, body surfaces, assembly and damage |
 | `js/liveries.js`, `js/specs.js` | Paint schemes, car data |
 | `js/gfx.js`, `js/fx.js` | Rendering, dust, sound mixing |
 | `js/enginedsp.js` | Engine sound: every cylinder, pipe, turbo and pop. `FEEL` sets the balance of the layers, `CARS` the engines |
@@ -112,7 +113,7 @@ Touch controls appear on phones and tablets.
 | `js/traffic.js`, `js/civcars.js` | Highway traffic, civilian car designs |
 | `js/view.js` | Turns the page to landscape on phones |
 | `js/roam.js` | Rally cars wandering the lanes |
-| `js/secret.js` | The seven barn finds: shapes, paint and special parts |
+| `js/secret.js` | The eight barn finds: shapes, paint and special parts |
 | `js/tutorial.js`, `js/hostlines.js` | The opening for a new driver: drone shots, lessons, first race, car meet. The words the radio says are in `hostlines.js` |
 | `js/replay.js`, `js/fpv.js` | Replays and their cameras, and the planned FPV drone flight |
 
@@ -136,6 +137,9 @@ Run `npm install` first. The lobby, race and car-sheet scripts also need Chrome;
 | `node tests/phone.mjs` | Touch controls and phone layout |
 | `npm run audit` | Checks grades, corner radii and junctions, and draws a map |
 | `npm run plan-roads` | Re-plans the whole road network. Takes an hour or more; `RESUME=1` picks up from the last saved stage |
+| `node tests/cars.mjs` | Every car in the garage, on the road and in a crash |
+| `node tools/car-look.mjs out 0 kestrel` | Photographs cars inside the game |
+| `python3 tools/pack-cars.py folder` | Packs exported models into `cars/models.bin` |
 | `node tools/car-sheet.mjs kestrel,merle 0 f,3f,s cars.png` | Renders cars from set angles |
 
 See [THIRD_PARTY.md](THIRD_PARTY.md) for the libraries and other work used.

@@ -5,6 +5,7 @@ import {clamp,lerp,sstep,rng} from './util.js';
 import {build,decal,profile} from './body.js';
 import {LIVERIES,atlas,paint,hex} from './liveries.js';
 import {EXTRA,OPEN} from './secret.js';
+import {part as meshPart,trimGeo,skinGeo,glassGeo,outline} from './models.js';
 export {LIVERIES};
 
 const VS=`varying vec3 vN;attribute float dmg;varying vec3 vP,vV,vL;varying vec2 vU;varying float vG;void main(){vN=mat3(modelMatrix)*normal;vL=position;vU=uv;vG=dmg;vec4 m=modelMatrix*vec4(position,1.);vP=m.xyz;vV=(modelViewMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
@@ -18,6 +19,9 @@ const bodyMat=map=>mat(VS,NRM+`uniform sampler2D map,uDet;uniform float uMud,uRu
  c=shine(cel(c,n,sh),n,vP,sh,(1.-m)*(1.-bare*.7));gl_FragColor=vec4(fog(c,vP),1.);}`,{side:THREE.DoubleSide,uniforms:{map:{value:map},uMud:{value:0},uRust:{value:0}}});
 export const trimMat=mat(`attribute vec3 color;varying vec3 vP,vV,vC;void main(){vC=color;vP=(modelMatrix*vec4(position,1.)).xyz;vV=(modelViewMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  NRM+`varying vec3 vP,vV,vC;void main(){vec3 n=fN(vV);if(vC.r>1.01){gl_FragColor=vec4(fog(vC-1.,vP),1.);return;}float sh=shadowAt(vP,n);gl_FragColor=vec4(fog(shine(cel(vC,n,sh),n,vP,sh,.55),vP),1.);}`,{side:THREE.DoubleSide});
+// the same, for modelled cars: rounded where the model is round, and it buckles with the panels
+const trimS=mat(`attribute vec3 color;attribute float dmg;varying vec3 vP,vV,vC,vN;varying float vG;void main(){vC=color;vG=dmg;vN=mat3(modelMatrix)*normal;vP=(modelMatrix*vec4(position,1.)).xyz;vV=(modelViewMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ NRM+`varying vec3 vP,vV,vC,vN;varying float vG;void main(){vec3 n=sN(fN(vV),vN,vG);if(vC.r>1.01){gl_FragColor=vec4(fog(vC-1.,vP),1.);return;}float sh=shadowAt(vP,n);gl_FragColor=vec4(fog(shine(cel(vC,n,sh),n,vP,sh,.55),vP),1.);}`,{side:THREE.DoubleSide});
 // same paint for toppled trees, but it dissolves close to the lens so it cannot block the view
 export const fellMat=mat(`attribute vec3 color;varying vec3 vP,vV,vC;void main(){vC=color;vP=(modelMatrix*vec4(position,1.)).xyz;vV=(modelViewMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  NRM+`varying vec3 vP,vV,vC;void main(){if(length(vP-uEye)<6.5*(.35+.65*h12(gl_FragCoord.xy)))discard;vec3 n=fN(vV);if(vC.r>1.01){gl_FragColor=vec4(fog(vC-1.,vP),1.);return;}float sh=shadowAt(vP,n);gl_FragColor=vec4(fog(shine(cel(vC,n,sh),n,vP,sh,.55),vP),1.);}`,{side:THREE.DoubleSide});
@@ -57,20 +61,24 @@ function wheelGeo(s){const g=new Geo,R=s.R,w=s.tw/2,n=30,bl=[.085,.085,.09],T=[.
 
 const cache=new Map();
 export class CarModel{
+  // floor, dash, seats, crew and cage
+  cabin(T,crew,s,P,ac,a2,dk,bk){
+    const gy=z=>P.belt(z)+.014,fl=s.sill+.02,rf=s.roof-.05;T.box(0,fl+.03,(s.zF+s.zR)/2,s.tr-s.tw/2-.09,.035,(s.zF-s.zR)/2-.32,bk);T.box(0,fl+.2,s.fa,s.tr-s.tw/2-.12,.2,s.arch*.9,bk);T.box(0,fl+.2,s.ra,s.tr-s.tw/2-.12,.2,s.arch*.9,bk);
+    const dz=s.cowl-.26,dy=gy(s.cowl)-.075;T.box(0,dy-.05,dz+.02,s.gw-.08,.07,.17,dk);T.box(0,dy-.25,dz+.06,s.gw-.08,.16,.1,bk);for(let i=-1;i<2;i++)T.cyl([s.gw*.46+i*.1,dy+.005,dz-.13],[s.gw*.46+i*.1,dy+.01,dz-.158],.04,.04,10,i?[.55,.56,.56]:[.86,.86,.82]);const dx=s.gw*.46,ez=Math.max(dz-.62,s.ct+.2),ey=Math.min(s.roof-.2,dy+.24);this.eyeP=new THREE.Vector3(dx,ey+.055,ez+.1);
+    for(const x of[dx,-dx]){T.box(x,ey-.40,ez-.17,.2,.34,.05,[.17,.17,.18],.82);for(const q of[1,-1]){T.box(x+q*.2,ey-.3,ez-.12,.022,.2,.1,[.17,.17,.18]);T.box(x+q*.19,ey-.03,ez-.12,.03,.07,.09,[.17,.17,.18])}T.box(x,ey-.68,ez+.06,.2,.06,.22,[.16,.16,.17]);T.box(x,ey-.36,ez-.115,.11,.26,.006,[.62,.16,.14])}
+    for(const x of[dx,-dx]){const c=x>0?ac:a2;crew.box(x,ey-.36,ez-.02,.17,.24,.1,c,.8);for(const q of[1,-1])crew.cyl([x+q*.17,ey-.22,ez],[x+q*.10,ey-.34,ez+.34],.045,.035,6,c,false);crew.cyl([x,ey-.13,ez],[x,ey-.02,ez+.01],.112,.128,10,[.93,.92,.88]);crew.cyl([x,ey-.02,ez+.01],[x,ey+.10,ez-.005],.128,.075,10,x>0?ac:[.93,.92,.88]);crew.box(x,ey-.02,ez+.1,.092,.034,.032,bk);crew.box(x,ey+.045,ez+.11,.085,.008,.05,bk)}
+    const cage=[.80,.80,.76],tb=(a,b,r=.018)=>T.cyl(a,b,r,r,5,cage,false),hz=clamp(ez-.36,s.ct+.08,s.at-.2),aw=lerp(s.rw,s.rwR,.4)-.07;for(const x of[1,-1]){tb([x*(s.gw-.09),fl+.1,hz-.02],[x*aw,rf-.07,hz]);tb([x*aw,rf-.07,hz],[x*(s.rw-.05),P.roof(s.at)-.11,s.at-.02]);tb([x*(s.rw-.05),P.roof(s.at)-.11,s.at-.02],[x*(s.gw-.08),dy,s.cowl-.12]);tb([x*aw,rf-.08,hz],[x*(s.gwR-.12),P.belt(s.gd)-.05,Math.max(s.gd+.1,hz-1)]);tb([x*(s.gw-.09),fl+.2,hz],[x*(s.gw-.09),fl+.42,s.cowl-.15])}tb([-aw,rf-.07,hz],[aw,rf-.07,hz]);tb([-s.gw+.1,fl+.2,hz],[aw,rf-.08,hz]);
+    return{gy,dx,dy,dz}}
   constructor(key,s,liv,gfx,cw=1024){this.key=key;this.s=s;this.gfx=gfx;this.root=new THREE.Group;this.liv=liv;this.dents=[];const L=this.L=LIVERIES[key][liv%6],A=this.A=atlas(s,cw);
     const ck=key+liv+cw;let tex=cache.get(ck);if(!tex){if(cache.size>26){const k=cache.keys().next().value;cache.get(k).dispose();cache.delete(k)}cache.set(ck,tex=paint(s,L,A))}
     const B=new Panel(A),GL=new Panel(A),T=new Geo,base=hex(L.base),ac=hex(L.a),a2=hex(L.b),dk=[.13,.135,.14],bk=[.075,.078,.082],ch=[.74,.76,.77];
-    const parts=[],part=(name,at,f,hp=7)=>{const g=new Geo;f(g);parts.push({name,at,g,hp})},crew=new Geo;let P,dx,dy,dz,wheelR=.155;
+    const parts=[],part=(name,at,f,hp=7)=>{const g=new Geo;f(g);parts.push({name,at,g,hp})},crew=new Geo;let P,dx,dy,dz,gy,wheelR=.155;
+    let M=null;if(s.mesh){M=s.mesh;P=outline(s);({dx,dy,dz}=this.cabin(T,crew,s,P,ac,a2,dk,bk))}else
     if(s.open){P=profile(s);const o=OPEN[key]({m:this,T,B,GL,s,crew,base,ac,a2,dk,bk,ch,part});({dx,dy,dz}=o);wheelR=o.R||wheelR;this.eyeP=new THREE.Vector3(...o.eye);this.woody=o.wood}else{
     P=build(s,B,GL);const lerp3=(a,b,t)=>a.map((v,i)=>lerp(v,b[i],t));
     // ---- wheel wells
     for(const sd of[1,-1])for(const a of[s.fa,s.ra]){let q=null;for(let i=0;i<=14;i++){const z=a+Math.cos(i/14*Math.PI)*s.arch*.998,y=P.yb(z),x=P.sx(z,y),c=[[sd*(x-.004),y,z],[sd*(x-.05),y+.012,z],[sd*(x-.36),y+.03,z]];if(q){T.quad(q[0],c[0],c[1],q[1],[.15,.15,.155]);T.quad(q[1],c[1],c[2],q[2],[.08,.08,.085])}q=c}}
-    // ---- floor, cabin, crew
-    const gy=z=>P.belt(z)+.014,fl=s.sill+.02,rf=s.roof-.05;T.box(0,fl+.03,(s.zF+s.zR)/2,s.tr-s.tw/2-.09,.035,(s.zF-s.zR)/2-.32,bk);T.box(0,fl+.2,s.fa,s.tr-s.tw/2-.12,.2,s.arch*.9,bk);T.box(0,fl+.2,s.ra,s.tr-s.tw/2-.12,.2,s.arch*.9,bk);
-    dz=s.cowl-.26;dy=gy(s.cowl)-.075;T.box(0,dy-.05,dz+.02,s.gw-.08,.07,.17,dk);T.box(0,dy-.25,dz+.06,s.gw-.08,.16,.1,bk);for(let i=-1;i<2;i++)T.cyl([s.gw*.46+i*.1,dy+.005,dz-.13],[s.gw*.46+i*.1,dy+.01,dz-.158],.04,.04,10,i?[.55,.56,.56]:[.86,.86,.82]);dx=s.gw*.46;const ez=Math.max(dz-.62,s.ct+.2),ey=Math.min(s.roof-.2,dy+.24);this.eyeP=new THREE.Vector3(dx,ey+.055,ez+.1);
-    for(const x of[dx,-dx]){T.box(x,ey-.40,ez-.17,.2,.34,.05,[.17,.17,.18],.82);for(const q of[1,-1]){T.box(x+q*.2,ey-.3,ez-.12,.022,.2,.1,[.17,.17,.18]);T.box(x+q*.19,ey-.03,ez-.12,.03,.07,.09,[.17,.17,.18])}T.box(x,ey-.68,ez+.06,.2,.06,.22,[.16,.16,.17]);T.box(x,ey-.36,ez-.115,.11,.26,.006,[.62,.16,.14])}
-    for(const x of[dx,-dx]){const c=x>0?ac:a2;crew.box(x,ey-.36,ez-.02,.17,.24,.1,c,.8);for(const q of[1,-1])crew.cyl([x+q*.17,ey-.22,ez],[x+q*.10,ey-.34,ez+.34],.045,.035,6,c,false);crew.cyl([x,ey-.13,ez],[x,ey-.02,ez+.01],.112,.128,10,[.93,.92,.88]);crew.cyl([x,ey-.02,ez+.01],[x,ey+.10,ez-.005],.128,.075,10,x>0?ac:[.93,.92,.88]);crew.box(x,ey-.02,ez+.1,.092,.034,.032,bk);crew.box(x,ey+.045,ez+.11,.085,.008,.05,bk)}
-    const cage=[.80,.80,.76],tb=(a,b,r=.018)=>T.cyl(a,b,r,r,5,cage,false),hz=clamp(ez-.36,s.ct+.08,s.at-.2),aw=lerp(s.rw,s.rwR,.4)-.07;for(const x of[1,-1]){tb([x*(s.gw-.09),fl+.1,hz-.02],[x*aw,rf-.07,hz]);tb([x*aw,rf-.07,hz],[x*(s.rw-.05),P.roof(s.at)-.11,s.at-.02]);tb([x*(s.rw-.05),P.roof(s.at)-.11,s.at-.02],[x*(s.gw-.08),dy,s.cowl-.12]);tb([x*aw,rf-.08,hz],[x*(s.gwR-.12),P.belt(s.gd)-.05,Math.max(s.gd+.1,hz-1)]);tb([x*(s.gw-.09),fl+.2,hz],[x*(s.gw-.09),fl+.42,s.cowl-.15])}tb([-aw,rf-.07,hz],[aw,rf-.07,hz]);tb([-s.gw+.1,fl+.2,hz],[aw,rf-.08,hz]);
+    ({gy,dx,dy,dz}=this.cabin(T,crew,s,P,ac,a2,dk,bk));
     // ---- lamps, grilles and trim laid on the skin
     const lit=[1.98,1.96,1.86],COL={k:[.055,.057,.062],g:[.25,.26,.27],c:ch,w:lit,y:[1.98,1.86,1.42],r:[1.84,1.13,1.11],a:[1.95,1.56,1.14],R:[.30,.05,.05],b:base,p:ac,s:[.20,.21,.23],l:[1.42,1.95,1.99]},clipA=(p,hi)=>{const o=[],n=p.length/2;for(let i=0;i<n;i++){const a=p[i*2],y=p[i*2+1],j=(i+1)%n,b=p[j*2],w=p[j*2+1],A=hi?a>=1:a<=1,Bi=hi?b>=1:b<=1;if(A)o.push(a,y);if(A!==Bi){const t=(1-a)/(b-a);o.push(1,y+(w-y)*t)}}return o};
     // u beyond 1 carries on round the corner and down the wing
@@ -110,11 +118,11 @@ export class CarModel{
     if(EXTRA[key])EXTRA[key]({m:this,T,B,GL,s,P,base,ac,a2,dk,bk,ch,COL,part});}
     // ---- assemble
     const caster=gfx?m=>gfx.caster(m):m=>m;this.casts=[];const add=(g,m,cast=true)=>{const me=new THREE.Mesh(g,m);if(cast&&gfx){caster(me);this.casts.push(me)}this.root.add(me);return me};
-    this.bodyM=bodyMat(tex);this.glassM=glassMat();this.body=add(B.geo(),this.bodyM);this.trim=add(T.build(),trimMat);this.crew=add(crew.build(),trimMat);this.glass=add(GL.geo(),this.glassM,false);this.glass.renderOrder=50;
-    this.parts=parts.map(p=>({...p,m:add(p.g.build(),trimMat),on:true}));
-    this.defo=[this.body,this.trim,this.glass,...this.parts.map(p=>p.m)].map(m=>{const a=m.geometry.attributes.position;a.setUsage(THREE.DynamicDrawUsage);return{m,a,rest:a.array.slice(),d:new Float32Array(a.array.length)}});
+    this.bodyM=bodyMat(tex);this.glassM=glassMat();const pal=M&&s.pal.map(c=>c==='base'?base:c==='a'?ac:c==='b'?a2:c);this.body=add(M?skinGeo(meshPart(M,'B'),A):B.geo(),this.bodyM);this.trim=add(T.build(),trimMat);this.shell=M?add(trimGeo(meshPart(M,'T'),pal),trimS):null;this.crew=add(crew.build(),trimMat);this.glass=add(M?glassGeo(meshPart(M,'GL')):GL.geo(),this.glassM,false);this.glass.renderOrder=50;
+    this.parts=M?M.parts.map(([n,name,at,hp])=>({name,at,hp,m:add(trimGeo(meshPart(M,n),pal),trimS),on:true})):parts.map(p=>({...p,m:add(p.g.build(),trimMat),on:true}));
+    this.defo=[this.body,this.trim,...(this.shell?[this.shell]:[]),this.glass,...this.parts.map(p=>p.m)].map(m=>{const a=m.geometry.attributes.position;a.setUsage(THREE.DynamicDrawUsage);return{m,a,rest:a.array.slice(),d:new Float32Array(a.array.length)}});
     this.steer=new THREE.Group;const sg=new Geo;for(let i=0;i<14;i++){const a=i/14*6.283,b=(i+1)/14*6.283;sg.cyl([Math.cos(a)*wheelR,Math.sin(a)*wheelR,0],[Math.cos(b)*wheelR,Math.sin(b)*wheelR,0],.016,.016,5,this.woody?[.50,.30,.17]:i===3?[.85,.2,.16]:bk,false)}for(const a of[.1,3.04,4.71])sg.box(Math.cos(a)*.075,Math.sin(a)*.075,0,Math.abs(Math.cos(a))*.07+.012,Math.abs(Math.sin(a))*.07+.012,.006,[.5,.5,.52]);const sm=new THREE.Mesh(sg.build(),trimMat);this.steer.add(sm);this.steerM=sm;this.steer.position.set(dx,dy+.035,dz-.2);this.steer.rotation.x=.38;this.root.add(this.steer);
-    const wg=wheelGeo(s);this.wheels=[0,1,2,3].map(i=>{const g=new THREE.Group,m=new THREE.Mesh(wg,trimMat);if(i%2)m.scale.x=-1;const sp=new THREE.Group;sp.add(m);g.add(sp);g.rotation.order='YXZ';this.root.add(g);if(gfx){caster(m);this.casts.push(m)}return{g,sp}});
+    const wg=M?trimGeo(meshPart(M,'WHEEL'),pal):wheelGeo(s),wm=M?trimS:trimMat;this.wheels=[0,1,2,3].map(i=>{const g=new THREE.Group,m=new THREE.Mesh(wg,wm);if(i%2)m.scale.x=-1;const sp=new THREE.Group;sp.add(m);g.add(sp);g.rotation.order='YXZ';this.root.add(g);if(gfx){caster(m);this.casts.push(m)}return{g,sp}});
     this.hood=new THREE.Vector3(0,P.belt(s.cowl)+.34,s.cowl-.1);this.nose=new THREE.Vector3(0,P.belt(s.zF)*.95+.02,s.zF+.16);this.q=new THREE.Vector3;
   }
   // push rest-shape vertices near a contact. lp and ln are in car coordinates (origin on the ground)

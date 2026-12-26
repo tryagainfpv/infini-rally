@@ -1,0 +1,11 @@
+// Photographs cars in the game's own light.   node tools/car-look.mjs <folder> <livery> key key key
+import {b,srv,boot} from '../tests/common.mjs';import fs from 'fs';const[,,out,liv='0',...keys]=process.argv;fs.mkdirSync(out,{recursive:true});
+const p=await boot(1100,700);p.on('pageerror',e=>console.log('ERR',e.message,e.stack?.split('\n')[1]));
+await p.evaluate(async()=>{const {CarModel}=await import('/js/cars.js'),{CARS}=await import('/js/specs.js'),w=await import('/js/world.js');document.getElementById('h1').click();document.getElementById('s1').click();G.save.npc=0;G.save.traf=0;
+ const a=G.W.air,[x,z]=a.to(0,-30),y=w.groundHeight(x,z),g=G.gfx;G.me.reset(x,z,a.yaw);let t=performance.now();for(let i=0;i<20;i++){t+=33;G.step(1/30,t)}G.model.root.visible=false;for(const m of G.model.casts)g.uncast(m);g.setTime('Morning');
+ const el=g.r.domElement;document.querySelectorAll('body *').forEach(e=>{if(e!==el&&!e.contains(el))e.style.setProperty('visibility','hidden','important')});let cur=null;
+ window.put=(k,l,az,e0,q)=>{if(!cur||cur.key!==k||cur.liv!==l){cur?.dispose();cur=new CarModel(k,CARS[k],l,g,2048);cur.root.position.set(x,y+.02,z);cur.root.rotation.set(0,a.yaw,0);const s=CARS[k];cur.wheels.forEach((o,i)=>o.g.position.set((i%2?-1:1)*s.tr,s.R,i<2?s.fa:s.ra));g.scene.add(cur.root)}
+  let n=0;cur.root.traverse(o=>{if(o.isMesh)n+=(o.geometry.index?o.geometry.index.count:o.geometry.attributes.position.count)/3});const s=CARS[k],L=s.zF-s.zR,H=s.roof,f=az*Math.PI/180+a.yaw,e=e0*Math.PI/180,d=(L*.92+H*.75)*1.4*q,m=(s.zF+s.zR)/2,cx=x+Math.sin(a.yaw)*m,cz=z+Math.cos(a.yaw)*m;
+  G.step=()=>{g.cam.fov=30;g.cam.updateProjectionMatrix();g.cam.position.set(cx+Math.sin(f)*Math.cos(e)*d,y+H*.45+Math.sin(e)*d,cz+Math.cos(f)*Math.cos(e)*d);g.cam.lookAt(cx,y+H*.45,cz);g.cam.updateMatrixWorld();g.render(cx,cz)};return Math.round(n)}});
+if(liv==='all'){for(const k of keys)for(let l=0;l<6;l++){await p.evaluate(([k,l])=>{put(k,l,38,15,1);draw();draw()},[k,l]);await p.screenshot({path:`${out}/${k}_${l}.png`,timeout:90000})}}else for(const k of keys){let n;for(const[v,az,e]of[['f',38,15],['r',218,15]]){n=await p.evaluate(([k,l,az,e])=>{const n=put(k,l,az,e,1);draw();draw();return n},[k,+liv,az,e]);await p.screenshot({path:`${out}/${k}_${liv}_${v}.png`,timeout:90000})}console.log(k,n,'triangles')}
+await b.close();srv.close();process.exit(0);
