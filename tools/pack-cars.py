@@ -1,7 +1,7 @@
 # Packs the light car meshes (one .npz per car, made in Blender) into js/modeldata.js.   python3 tools/pack-cars.py <folder of npz>
 import sys,json,gzip,glob,numpy as np
 KEYS={1:'cuneo',2:'corvo',3:'aurelia',4:'lierre',5:'borealis',6:'zest',7:'sorano',8:'orrin',9:'solstice',10:'vanguard',11:'calder',12:'halvard',13:'merle',14:'zuffen',15:'kestrel',16:'juno',17:'bastion',18:'pip',19:'solenne',20:'titan'}
-HP={'rear wing':8,'left mirror':3.5,'right mirror':3.5,'splitter':5}
+HP={'rear wing':8,'left mirror':3.5,'right mirror':3.5,'splitter':5,'sun strip':1e6}
 cars=[];blob=b''
 for f in sorted(glob.glob(sys.argv[1]+'/*.npz')):
     n=int(f[-6:-4]);z=np.load(f);s=json.loads(str(z['js']));g={};parts=[]
