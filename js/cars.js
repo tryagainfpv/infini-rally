@@ -5,6 +5,7 @@ import {clamp,lerp,sstep,rng} from './util.js';
 import {build,decal,profile} from './body.js';
 import {LIVERIES,atlas,paint,hex} from './liveries.js';
 import {EXTRA,OPEN} from './secret.js';
+import {Cabin} from './interior.js';
 import {part as meshPart,trimGeo,skinGeo,SKIN,glassGeo,outline} from './models.js';
 export {LIVERIES};
 
@@ -26,12 +27,17 @@ const trimS=mat(`attribute vec3 color;attribute float dmg;varying vec3 vP,vV,vC,
 // same paint for toppled trees, but it dissolves close to the lens so it cannot block the view
 export const fellMat=mat(`attribute vec3 color;varying vec3 vP,vV,vC;void main(){vC=color;vP=(modelMatrix*vec4(position,1.)).xyz;vV=(modelViewMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  NRM+`varying vec3 vP,vV,vC;void main(){if(length(vP-uEye)<6.5*(.35+.65*h12(gl_FragCoord.xy)))discard;vec3 n=fN(vV);if(vC.r>1.01){gl_FragColor=vec4(fog(vC-1.,vP),1.);return;}float sh=shadowAt(vP,n);gl_FragColor=vec4(fog(shine(cel(vC,n,sh),n,vP,sh,.55),vP),1.);}`,{side:THREE.DoubleSide});
+// the liners in the wheel arches: seen from the wheel's side only, so they close the arch without showing up inside the cabin
+const archMat=mat(`varying vec3 vP;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,`varying vec3 vP;void main(){gl_FragColor=vec4(fog(vec3(.085,.088,.095)*(uAmb+.25),vP),1.);}`,{casts:false});
+function archGeo(s){const p=[],ix=[];for(const sd of[1,-1])for(const[k,P]of s.arc.entries()){const n=P.length,xi=s.tr-s.tw/2-(k?.03:.05),xo=Math.max(xi+.06,s.W-.13),o=p.length/3,c=[0,0];for(const[z,y]of P){const Y=Math.max(y,s.sill+.004);p.push(sd*xi,Y,z,sd*xo,Y,z);c[0]+=z/n;c[1]+=Y/n}const m=p.length/3;p.push(sd*xi,c[1],c[0]);const t=(a,b,c)=>sd<0?ix.push(a,b,c):ix.push(a,c,b);for(let i=0;i<n;i++){const j=(i+1)%n,a=o+i*2,b=o+j*2;if(P[i][1]>s.sill||P[j][1]>s.sill){t(a,b+1,a+1);t(a,b,b+1)}t(m,b,a)}}
+  {const o=p.length/3,w=s.tr-s.tw/2-.03,y=s.sill+.012;p.push(-w,y,s.zR+.22,w,y,s.zR+.22,w,y,s.zF-.22,-w,y,s.zF-.22);ix.push(o,o+1,o+2,o,o+2,o+3)} // and a floor pan, seen from below only
+  const g=new THREE.BufferGeometry;g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(ix);return g}
 export const tyreMat=trimMat;
 export const ghostMat=mat(`varying vec3 vP,vV;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vV=(modelViewMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  NRM+`varying vec3 vP,vV;void main(){vec3 n=fN(vV);float f=1.-max(dot(normalize(uEye-vP),n),0.);gl_FragColor=vec4(fog(mix(vec3(.55,.78,.86),vec3(.95,1.,1.),f)*(uAmb+uSunC*.5),vP),(.16+.5*f*f)*smoothstep(1.5,6.,length(vP-uEye)));}`,{casts:false,transparent:true,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor});
-const glassMat=()=>mat(VS,NRM+`uniform float uIn;varying vec3 vP,vV,vL,vN;varying vec2 vU;varying float vG;void main(){vec3 n=sN(fN(vV),vN,vG);vec3 v=normalize(uEye-vP),r=reflect(-v,n);float sh=shadowAt(vP,n);vec3 c=vec3(.10,.15,.18)*(uAmb+uSunC*sh*.4);float st=smoothstep(.0,.02,sin((vP.x+vP.y*1.6+vP.z*.6)*3.2+uEye.x*.6)-.86);c=mix(c,mix(uHor,uTop,smoothstep(0.,.5,r.y)),.28+.4*pow(1.-max(dot(v,n),0.),2.));c+=st*.10;
- float a=.52;float cr=smoothstep(.25,.6,vG);vec2 k=vL.xy*vec2(9.,13.)+vL.z*7.;vec2 f=fract(k)-.5;float web=max(smoothstep(.06,.0,abs(f.x+f.y*.7)),smoothstep(.05,.0,abs(f.x*.6-f.y)));c=mix(c,vec3(.9),cr*web*.8);a=max(a,cr*web*.8);if(uIn>.5)a*=.12+cr*web;
- gl_FragColor=vec4(fog(c,vP),a);}`,{side:THREE.DoubleSide,casts:false,transparent:true,depthWrite:false,uniforms:{uIn:{value:0}},blending:THREE.CustomBlending,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor});
+const glassMat=()=>mat(VS,NRM+`uniform float uIn,uSee;varying vec3 vP,vV,vL,vN;varying vec2 vU;varying float vG;void main(){vec3 n=sN(fN(vV),vN,vG);vec3 v=normalize(uEye-vP),r=reflect(-v,n);float sh=shadowAt(vP,n);vec3 c=vec3(.10,.15,.18)*(uAmb+uSunC*sh*.4);float st=smoothstep(.0,.02,sin((vP.x+vP.y*1.6+vP.z*.6)*3.2+uEye.x*.6)-.86);c=mix(c,mix(uHor,uTop,smoothstep(0.,.5,r.y)),.28+.4*pow(1.-max(dot(v,n),0.),2.));c+=st*.10;
+ float a=mix(.52,.30,uSee);float cr=smoothstep(.25,.6,vG);vec2 k=vL.xy*vec2(9.,13.)+vL.z*7.;vec2 f=fract(k)-.5;float web=max(smoothstep(.06,.0,abs(f.x+f.y*.7)),smoothstep(.05,.0,abs(f.x*.6-f.y)));c=mix(c,vec3(.9),cr*web*.8);a=max(a,cr*web*.8);if(uIn>.5)a*=.12+cr*web;
+ gl_FragColor=vec4(fog(c,vP),a);}`,{side:THREE.DoubleSide,casts:false,transparent:true,depthWrite:false,uniforms:{uIn:{value:0},uSee:{value:0}},blending:THREE.CustomBlending,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor});
 
 export class Panel{constructor(A){this.p=[];this.u=[];this.A=A}
   v(q,m,sd){this.p.push(q[0],q[1],q[2]);const A=this.A,c=m==='side'?A.side(sd,q[1],q[2]):m==='top'?A.top(q[0],q[2]):m==='front'?A.front(q[0],q[1]):A.rear(q[0],q[1]);this.u.push(c[0]/A.cw,1-c[1]/A.H)}
@@ -60,6 +66,9 @@ function wheelGeo(s){const g=new Geo,R=s.R,w=s.tw/2,n=30,bl=[.085,.085,.09],T=[.
   g.cyl([w*.40,0,0],[w*.68,0,0],ri*.24,ri*.20,10,c.map(v=>v*.9));g.cyl([w*.68,0,0],[w*.72,0,0],ri*.12,ri*.09,8,dk);for(let i=0;i<5;i++){const a=i/5*6.2832+.3;g.cyl(q(w*.62,ri*.17,a),q(w*.71,ri*.17,a),.008,.007,5,[.7,.7,.7])}
   return g.build()}
 
+// the safety cell: how far each point may be pushed. Bumpers and wings crumple, but around the seats the cage holds: doors and roof give a hand's width,
+// less the closer they are to the people, so nothing folds through the cabin
+function cell(R,s,e){const n=R.length/3,c=new Float32Array(n),xi=Math.min(e.x+.20,s.W-.12),yi=e.y+.10,z1=s.cowl-.05,z0=Math.min(e.z-.45,s.ct);for(let i=0;i<n;i++){const x=Math.abs(R[i*3]),y=R[i*3+1],z=R[i*3+2],k=Math.min(.13,.75*Math.max(0,x-xi,y-yi)),o=clamp(Math.max((z-z1)/.45,(z0-z)/.45),0,1);c[i]=lerp(k,.42,o*o)}return c}
 const cache=new Map();
 export class CarModel{
   // floor, dash, seats, crew and cage
@@ -75,7 +84,7 @@ export class CarModel{
     const ck=key+liv+cw;let tex=cache.get(ck);if(!tex){if(cache.size>26){const k=cache.keys().next().value;cache.get(k).dispose();cache.delete(k)}cache.set(ck,tex=paint(s,L,A))}
     const B=new Panel(A),GL=new Panel(A),T=new Geo,base=hex(L.base),ac=hex(L.a),a2=hex(L.b),dk=[.13,.135,.14],bk=[.075,.078,.082],ch=[.74,.76,.77];
     const parts=[],part=(name,at,f,hp=7)=>{const g=new Geo;f(g);parts.push({name,at,g,hp})},crew=new Geo;let P,dx,dy,dz,gy,wheelR=.155;
-    let M=null;if(s.mesh){M=s.mesh;P=outline(s);({dx,dy,dz}=this.cabin(T,crew,s,P,ac,a2,dk,bk))}else
+    let M=null;if(s.mesh){M=s.mesh;P=outline(s);if(M.in)this.eyeP=new THREE.Vector3(...M.in.eye);else({dx,dy,dz}=this.cabin(T,crew,s,P,ac,a2,dk,bk))}else
     if(s.open){P=profile(s);const o=OPEN[key]({m:this,T,B,GL,s,crew,base,ac,a2,dk,bk,ch,part});({dx,dy,dz}=o);wheelR=o.R||wheelR;this.eyeP=new THREE.Vector3(...o.eye);this.woody=o.wood}else{
     P=build(s,B,GL);const lerp3=(a,b,t)=>a.map((v,i)=>lerp(v,b[i],t));
     // ---- wheel wells
@@ -120,10 +129,10 @@ export class CarModel{
     if(EXTRA[key])EXTRA[key]({m:this,T,B,GL,s,P,base,ac,a2,dk,bk,ch,COL,part});}
     // ---- assemble
     const caster=gfx?m=>gfx.caster(m):m=>m;this.casts=[];const add=(g,m,cast=true)=>{const me=new THREE.Mesh(g,m);if(cast&&gfx){caster(me);this.casts.push(me)}this.root.add(me);return me};
-    this.bodyM=bodyMat(tex,M?SKIN(A):'');this.glassM=glassMat();const pal=M&&s.pal.map(c=>c==='base'?base:c==='a'?ac:c==='b'?a2:c);this.body=add(M?skinGeo(meshPart(M,'B')):B.geo(),this.bodyM);this.trim=add(T.build(),trimMat);this.shell=M?add(trimGeo(meshPart(M,'T'),pal),trimS):null;this.crew=add(crew.build(),trimMat);this.glass=add(M?glassGeo(meshPart(M,'GL')):GL.geo(),this.glassM,false);this.glass.renderOrder=50;
+    this.bodyM=bodyMat(tex,M?SKIN(A):'');this.glassM=glassMat();const pal=M&&s.pal.map(c=>c==='base'?base:c==='a'?ac:c==='b'?a2:c);this.body=add(M?skinGeo(meshPart(M,'B')):B.geo(),this.bodyM);this.trim=add(T.build(),trimMat);this.shell=M?add(trimGeo(meshPart(M,'T'),pal),trimS):null;if(M&&M.in){this.cab=new Cabin(this,s,{base,a:ac,b:a2});this.crew=this.cab.crew;this.glassM.uniforms.uSee.value=1;if(s.arc)add(archGeo(s),archMat,false)}else this.crew=add(crew.build(),trimMat);this.glass=add(M?glassGeo(meshPart(M,'GL')):GL.geo(),this.glassM,false);this.glass.renderOrder=50;
     this.parts=M?M.parts.map(([n,name,at,hp])=>({name,at,hp,m:add(trimGeo(meshPart(M,n),pal),trimS),on:true})):parts.map(p=>({...p,m:add(p.g.build(),trimMat),on:true}));
-    this.defo=[this.body,this.trim,...(this.shell?[this.shell]:[]),this.glass,...this.parts.map(p=>p.m)].map(m=>{const a=m.geometry.attributes.position;a.setUsage(THREE.DynamicDrawUsage);return{m,a,rest:a.array.slice(),d:new Float32Array(a.array.length)}});
-    this.steer=new THREE.Group;const sg=new Geo;for(let i=0;i<14;i++){const a=i/14*6.283,b=(i+1)/14*6.283;sg.cyl([Math.cos(a)*wheelR,Math.sin(a)*wheelR,0],[Math.cos(b)*wheelR,Math.sin(b)*wheelR,0],.016,.016,5,this.woody?[.50,.30,.17]:i===3?[.85,.2,.16]:bk,false)}for(const a of[.1,3.04,4.71])sg.box(Math.cos(a)*.075,Math.sin(a)*.075,0,Math.abs(Math.cos(a))*.07+.012,Math.abs(Math.sin(a))*.07+.012,.006,[.5,.5,.52]);const sm=new THREE.Mesh(sg.build(),trimMat);this.steer.add(sm);this.steerM=sm;this.steer.position.set(dx,M?Math.min(dy+.035,this.eyeP.y-.225):dy+.035,dz-.2);this.steer.rotation.x=.38;this.root.add(this.steer);
+    this.defo=[this.body,this.trim,...(this.shell?[this.shell]:[]),this.glass,...this.parts.map(p=>p.m),...(this.cab?[this.cab.big,this.cab.detail].filter(Boolean):[])].map(m=>{const a=m.geometry.attributes.position;a.setUsage(THREE.DynamicDrawUsage);const rest=a.array.slice();return{m,a,rest,d:new Float32Array(rest.length),cap:this.cab?cell(rest,s,this.eyeP):null}});
+    if(!this.cab){this.steer=new THREE.Group;const sg=new Geo;for(let i=0;i<14;i++){const a=i/14*6.283,b=(i+1)/14*6.283;sg.cyl([Math.cos(a)*wheelR,Math.sin(a)*wheelR,0],[Math.cos(b)*wheelR,Math.sin(b)*wheelR,0],.016,.016,5,this.woody?[.50,.30,.17]:i===3?[.85,.2,.16]:bk,false)}for(const a of[.1,3.04,4.71])sg.box(Math.cos(a)*.075,Math.sin(a)*.075,0,Math.abs(Math.cos(a))*.07+.012,Math.abs(Math.sin(a))*.07+.012,.006,[.5,.5,.52]);const sm=new THREE.Mesh(sg.build(),trimMat);this.steer.add(sm);this.steerM=sm;this.steer.position.set(dx,M?Math.min(dy+.035,this.eyeP.y-.225):dy+.035,dz-.2);this.steer.rotation.x=.38;this.root.add(this.steer)}
     const wg=M?trimGeo(meshPart(M,'WHEEL'),pal):wheelGeo(s),wm=M?trimS:trimMat;this.wheels=[0,1,2,3].map(i=>{const g=new THREE.Group,m=new THREE.Mesh(wg,wm);if(i%2)m.scale.x=-1;const sp=new THREE.Group;sp.add(m);g.add(sp);g.rotation.order='YXZ';this.root.add(g);if(gfx){caster(m);this.casts.push(m)}return{g,sp}});
     this.hood=new THREE.Vector3(0,P.belt(s.cowl)+.34,s.cowl-.1);this.nose=new THREE.Vector3(0,P.belt(s.zF)*.95+.02,s.zF+.16);this.q=new THREE.Vector3;
   }
@@ -132,7 +141,7 @@ export class CarModel{
     const r=.42+depth*1.7,r2=r*r;for(const o of this.defo){const R=o.rest,D=o.d,A=o.a.array,G=o.m.geometry.attributes.dmg;let hit=false;for(let i=0;i<R.length;i+=3){const dx=R[i]+D[i]*.5-x,dy=(R[i+1]+D[i+1]*.5-y)*.85,dz=R[i+2]+D[i+2]*.5-z,d=dx*dx+dy*dy+dz*dz;if(d>r2)continue;hit=true;const w=(1-d/r2)**2;
         // buckling: folds run across the direction of the blow, seeded by the rest position so seams stay closed
         const a=R[i]*21+R[i+1]*17,b=R[i+1]*23+R[i+2]*19,f=Math.sin(a+R[i+2]*13)*.34,e=Math.sin(b*1.3+R[i]*9)*.3,k=depth*w;
-        D[i]+=k*(nx+f*(1-Math.abs(nx))+e*.35);D[i+1]+=k*(ny+e*.55-.12);D[i+2]+=k*(nz+f*.45*(1-Math.abs(nz))+e*.25);const l=Math.hypot(D[i],D[i+1],D[i+2]);if(l>.42){const q=.42/l;D[i]*=q;D[i+1]*=q;D[i+2]*=q}
+        D[i]+=k*(nx+f*(1-Math.abs(nx))+e*.35);D[i+1]+=k*(ny+e*.55-.12);D[i+2]+=k*(nz+f*.45*(1-Math.abs(nz))+e*.25);const l=Math.hypot(D[i],D[i+1],D[i+2]),mx=o.cap?o.cap[i/3]:.42;if(l>mx){const q=mx/l;D[i]*=q;D[i+1]*=q;D[i+2]*=q}
         A[i]=R[i]+D[i];A[i+1]=R[i+1]+D[i+1];A[i+2]=R[i+2]+D[i+2];if(G)G.array[i/3]=Math.min(1,G.array[i/3]+w*depth*4.2)}
       if(hit){o.a.needsUpdate=true;if(G)G.needsUpdate=true}}}
   // for rewinding cars other than yours: a numbered copy of the bodywork after each knock
@@ -142,10 +151,10 @@ export class CarModel{
   restore(s){this.defo.forEach((o,i)=>{o.d.set(s?s.d[i]:new Float32Array(o.d.length));for(let k=0;k<o.d.length;k++)o.a.array[k]=o.rest[k]+o.d[k];o.a.needsUpdate=true;const G=o.m.geometry.attributes.dmg;if(G){if(s)G.array.set(s.g[i]);else G.array.fill(0);G.needsUpdate=true}});this.parts.forEach((p,i)=>{p.on=s?s.p[i]:true;p.m.visible=p.on});if(!s)this.dents=[];else this.dents.length=Math.min(this.dents.length,s.n)}
   loosen(x,y,z,dv){const out=[];for(const p of this.parts){if(!p.on)continue;const d=Math.hypot(p.at[0]-x,(p.at[1]-y)*.6,p.at[2]-z);if(d<1.05&&dv*(1.2-d*.5)>p.hp){p.on=false;p.m.visible=false;out.push(p)}}return out}
   pose(v){const s=this.s;this.root.quaternion.copy(v.q);this.root.position.copy(v.pos).sub(this.q.set(0,s.hcg,v.zc).applyQuaternion(v.q));
-    for(let i=0;i<4;i++){const w=v.wheels[i],o=this.wheels[i];o.g.position.set(w.lx,s.R+w.u-(w.flat?.05:0),i<2?s.fa:s.ra);o.g.rotation.set(0,w.st,(w.lx>0?1:-1)*w.u*.35);o.sp.rotation.x=w.rot}this.steerM.rotation.z=-(v.st||0)*3.4*-1*-1}
+    for(let i=0;i<4;i++){const w=v.wheels[i],o=this.wheels[i];o.g.position.set(w.lx,s.R+w.u-(w.flat?.05:0),i<2?s.fa:s.ra);o.g.rotation.set(0,w.st,(w.lx>0?1:-1)*w.u*.35);o.sp.rotation.x=w.rot}if(this.cab){const t=performance.now();this.cab.pose(v.src||v,this.gfx?this.gfx.cam:null,(t-(this.cab.lt||t))/1000);this.cab.lt=t}else if(this.steerM){const w=(v.st||0)*12.5;this.sa=(this.sa||0)+clamp((w-(this.sa||0))*.3,-.3,.3);this.steerM.rotation.z=this.sa}}
   // a car that was left behind: rust, dents, flat or missing wheels, lamps gone
   wreck(seed){const R=rng(seed);this.bodyM.uniforms.uRust.value=1;this.bodyM.uniforms.uMud.value=.28;for(let i=0;i<7;i++){const a=R()*6.28,x=Math.cos(a)*this.s.W,z=lerp(this.s.zR,this.s.zF,R());this.dent(x,.5+R()*.5,R()<.5?z:(R()<.5?this.s.zF:this.s.zR),-Math.cos(a)*.7,-.2,(R()-.5),.12+R()*.2,false)}for(const p of this.parts)if(R()<.6){p.on=false;p.m.visible=false}this.crew.visible=false;this.wheels.forEach((w,i)=>{const gone=R()<.3;w.g.visible=!gone;w.g.position.set((i%2?-1:1)*this.s.tr,this.s.R-(gone?0:.07),i<2?this.s.fa:this.s.ra);w.g.rotation.y=i<2?.35:0})}
-  ghost(){this.root.traverse(o=>{if(o.isMesh){o.material=ghostMat;o.renderOrder=55}});this.crew.visible=false}
+  ghost(){if(this.cab){this.cab.root.visible=false;this.cab=null}this.root.traverse(o=>{if(o.isMesh){o.material=ghostMat;o.renderOrder=55}});this.crew.visible=false}
   interior(on){for(const p of this.parts)if(p.name==='sun strip')p.m.visible=!on&&p.on;this.glassM.uniforms.uIn.value=on?1:0;this.crew.visible=!on}
-  dispose(){this.root.removeFromParent();for(const m of this.casts)this.gfx.uncast(m);this.root.traverse(o=>{if(o.geometry)o.geometry.dispose()});this.bodyM.dispose();this.glassM.dispose()}
+  dispose(){this.root.removeFromParent();this.cab?.dispose();for(const m of this.casts)this.gfx.uncast(m);this.root.traverse(o=>{if(o.geometry)o.geometry.dispose()});this.bodyM.dispose();this.glassM.dispose()}
 }

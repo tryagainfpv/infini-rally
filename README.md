@@ -17,7 +17,7 @@ An open-world, cel-shaded rally game that runs in the browser. No build step and
 - A stage editor on the map, AI drivers, a spoken co-driver, ghosts, and rewind in single player
 - Highway traffic in nine civilian models, and other rally cars out on the lanes, in single player
 - Lobbies for up to six players, with race invites you can read, join or decline while driving
-- Cockpit view with head and neck movement
+- Cockpit view with head and neck movement, in 20 modelled interiors: working dials and screens, a wheel that turns more than once round, moving levers and pedals
 - Touch controls on phones: left and right buttons, pedals and a handbrake lever, always in landscape
 - Day, night and rain
 
@@ -97,7 +97,8 @@ Touch controls appear on phones and tablets.
 | `js/places.js`, `js/placeart.js` | The airfield and drift park: where everything stands, and drawing it |
 | `js/pack.js` | Keeps the scenery small in memory |
 | `js/physics.js`, `js/setups.js` | Tyres, suspension, drivetrain, setups |
-| `js/modeldata.js`, `js/models.js` | The modelled cars, exported from Blender, and their loader |
+| `js/modeldata.js`, `js/models.js` | The modelled cars and their interiors, exported from Blender, and their loader |
+| `js/interior.js` | Brings the interiors to life: dials, screens, warning lamps, steering wheel, levers, pedals, the driver's arms |
 | `js/shapes.js`, `js/body.js`, `js/cars.js` | Design sheets for the other cars, body surfaces, assembly and damage |
 | `js/liveries.js`, `js/specs.js` | Paint schemes, car data |
 | `js/gfx.js`, `js/fx.js` | Rendering, dust, sound mixing |
@@ -138,8 +139,10 @@ Run `npm install` first. The lobby, race and car-sheet scripts also need Chrome;
 | `npm run audit` | Checks grades, corner radii and junctions, and draws a map |
 | `npm run plan-roads` | Re-plans the whole road network. Takes an hour or more; `RESUME=1` picks up from the last saved stage |
 | `node tests/cars.mjs` | Every car in the garage, on the road and in a crash |
+| `node tests/cabins.mjs` | Every interior: the wheel, the dials, the view |
+| `node tests/crashcab.mjs` | The hardest crashes never reach the driver |
 | `node tools/car-look.mjs out 0 kestrel` | Photographs cars inside the game |
-| `python3 tools/pack-cars.py folder` | Packs exported models into `js/modeldata.js` |
+| `python3 tools/pack-cars.py cars interiors` | Packs exported cars and interiors into `js/modeldata.js` |
 | `node tools/car-sheet.mjs kestrel,merle 0 f,3f,s cars.png` | Renders cars from set angles |
 
 See [THIRD_PARTY.md](THIRD_PARTY.md) for the libraries and other work used.

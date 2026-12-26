@@ -4,12 +4,15 @@
 import * as THREE from 'three';
 import {spline} from './body.js';
 import data from './modeldata.js';
-const raw=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+const bin=atob(data),raw=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)raw[i]=bin.charCodeAt(i);
 const buf=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),hl=new DataView(buf).getUint32(0,true),head=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,hl))),B0=4+hl;
 export const MODELS={};
-for(const m of head.cars){const s=m.s;s.mesh=m;s.fw=.1;s.sw=.2;s.drop=.05;s.exh=[];s.win=[.1,.9];s.nose=[[s.sill,0]];s.tail=[[s.sill,0]];MODELS[m.key]=s}
-// one mesh out of the file: seven whole numbers a point (place, facing, colour), then the triangles
-export function part(m,name){const q=m.g[name];if(!q)return null;const[vo,vn,io,n]=q;return{v:new Int16Array(buf,B0+vo,vn*7),n:vn,i:new Uint16Array(buf,B0+io,n)}}
+for(const m of head.cars){const s=m.s;s.mesh=m;if(m.gi)m.inm={g:m.gi};s.fw=.1;s.sw=.2;s.drop=.05;s.exh=[];s.win=[.1,.9];s.nose=[[s.sill,0]];s.tail=[[s.sill,0]];MODELS[m.key]=s}
+// one mesh out of the file: seven whole numbers a point (place, facing, colour), then the triangles, each column kept as steps from one to the next
+const bytes=new Uint8Array(buf),steps=(at,n,out,o,k)=>{let v=0;for(let i=0;i<n;i++){const z=bytes[at+i]|bytes[at+n+i]<<8;v+=(z>>>1)^-(z&1);out[o+i*k]=v}};
+export function part(m,name){const q=m.g[name];if(!q)return null;const[vo,vn,io,n]=q,b=m.buf;if(b)return{v:new Int16Array(b,vo,vn*7),n:vn,i:new Uint16Array(b,io,n)};const v=new Int16Array(vn*7),i=new Uint16Array(n);for(let c=0;c<7;c++)steps(B0+vo+c*vn*2,vn,v,c,7);steps(B0+io,n,i,0,1);return{v,n:vn,i}}
+// the workshop swaps in a freshly modelled cabin without reloading the game (tools/cabin-bench.mjs)
+export function swapCabin(key,I,g,b){const m=MODELS[key].mesh;m.in=I;m.inm={g,buf:b}}
 const K=1/4000;
 export function trimGeo(d,pal){const n=d.n,p=new Float32Array(n*3),q=new Float32Array(n*3),c=new Float32Array(n*3);for(let i=0;i<n;i++){const o=i*7,k=pal[d.v[o+6]]||[.5,.5,.5];for(let j=0;j<3;j++){p[i*3+j]=d.v[o+j]*K;q[i*3+j]=d.v[o+3+j]/127;c[i*3+j]=k[j]}}
   const g=new THREE.BufferGeometry;g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('normal',new THREE.BufferAttribute(q,3));g.setAttribute('color',new THREE.BufferAttribute(c,3));g.setAttribute('dmg',new THREE.BufferAttribute(new Float32Array(n),1));g.setIndex(new THREE.BufferAttribute(d.i.slice(),1));return g}
