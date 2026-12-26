@@ -3,3 +3,4 @@ tools/out/
 tests/out/
 sheet.html
 .DS_Store
+node_modules

@@ -6,11 +6,14 @@ An open-world, cel-shaded rally game that runs in the browser. No build step and
 
 ## What's in it
 
-- A 9 km square map with about 325 km of roads: dirt, tarmac, a 29 km ring highway and switchback mountain passes
-- A small city, fourteen villages, an airfield with a runway and hangars you can drive into, and a drift park
+- A 9 km square map with about 340 km of roads: dirt, tarmac, a 29 km ring highway and switchback mountain passes
+- A city with an old financial district, glass towers, a park, winding neighbourhoods and an overpass you can drive, with ramps down into the streets
+- Cabins with driveways, sheds and firewood along the country roads
+- Fourteen villages, an airfield with a runway and hangars you can drive into, and a drift park
 - An abandoned speedway with a figure-8, and hidden cars in barns
 - 12 original cars with 6 liveries each, crumple damage and parts that come off
 - Pacejka tyre model, suspension and tyre pressure tuning, ready-made setups, Arcade and Sim handling
+- Waypoints: pick any spot on the map and be guided there, turn by turn
 - A stage editor on the map, AI drivers, a spoken co-driver, ghosts, and rewind in single player
 - Highway traffic in nine civilian models, and other rally cars out on the lanes, in single player
 - Lobbies for up to six players, with race invites you can read, join or decline while driving
@@ -23,6 +26,8 @@ An open-world, cel-shaded rally game that runs in the browser. No build step and
 | ![Overtaking on the highway](docs/highway.jpg) | ![Oncoming traffic after dark](docs/highway-night.jpg) |
 | ![Through a fence at the edge of a village](docs/village.jpg) | ![Main street at night](docs/night.jpg) |
 | ![Infina City after dark](docs/city.jpg) | ![The airfield at dusk](docs/airfield.jpg) |
+| ![On the overpass](docs/overpass.jpg) | ![One of the neighbourhoods](docs/neighbourhood.jpg) |
+| ![Following a waypoint](docs/waypoint.jpg) | |
 
 ## Play it locally
 
@@ -62,6 +67,7 @@ Inside a Claude artifact the game uses Claude's live rooms instead.
 | Camera | C | Y |
 | Look back or around | V | Right stick |
 | Map and stage editor | M | View |
+| Set or remove a waypoint, on the map | N | RB |
 | Race invite, in a lobby | J | LB |
 | Join or decline a race | Enter, Backspace | A, B |
 | Garage and setup | G | |
@@ -81,9 +87,14 @@ Touch controls appear on phones and tablets.
 | `js/main.js` | Game loop, input, cameras, rewind |
 | `js/menu.js`, `index.html` | Menus, HUD, garage |
 | `js/world.js` | Terrain, road carving, collisions, route finding |
-| `js/roads.js` | Road network data, written by the planner |
+| `js/roads-city.js` | Road network data: the planner's roads (`js/roads.js`) with the city's streets worked in |
+| `js/cityplan.js`, `js/citybuild.js` | The city: its streets and districts, and what stands where |
+| `js/cityart.js`, `js/citycat.js`, `js/cityhouse.js`, `js/cityspec.js`, `js/citytex.js` | The building catalogue: walls, towers and shops, houses, landmarks, textures |
+| `js/citypick.js` | Chooses a building for each plot, so that no two alike stand near each other |
+| `js/deck.js`, `js/viaduct.js` | The overpass: driving on an upper level, and drawing it |
+| `js/cabins.js`, `js/roadside.js` | Cabins, and trees, hedges, rails and signs along the roads |
 | `js/towns.js`, `js/townart.js` | Village layout, and drawing it |
-| `js/places.js`, `js/placeart.js` | The city, airfield and drift park: where everything stands, and drawing it |
+| `js/places.js`, `js/placeart.js` | The airfield and drift park: where everything stands, and drawing it |
 | `js/pack.js` | Keeps the scenery small in memory |
 | `js/physics.js`, `js/setups.js` | Tyres, suspension, drivetrain, setups |
 | `js/shapes.js`, `js/body.js`, `js/cars.js` | Car design sheets, body surfaces, assembly and damage |
@@ -94,6 +105,7 @@ Touch controls appear on phones and tablets.
 | `js/tyredsp.js`, `js/tyreaudio.js` | Tyre squeal on tarmac, in layers, one voice per wheel, and its link to the physics |
 | `js/ground.js` | Surface sounds |
 | `js/race.js`, `js/net.js`, `js/invite.js` | Races and AI, multiplayer, race invites |
+| `js/waypoint.js` | A place picked on the map, and guiding you there |
 | `js/leash.js` | Leaving the road in a race: the warning, the countdown, and the way back |
 | `js/radio.js`, `js/songs.js` | The radio and its playlist |
 | `js/p2p.js` | Lobbies over direct browser connections, with PeerJS |
@@ -118,6 +130,9 @@ Run `npm install` first. The lobby, race and car-sheet scripts also need Chrome;
 | `node tests/lobby.mjs` | The same lobbies on a stand-in for Claude's rooms |
 | `node tests/traffic.mjs`, `node tests/roam.mjs`, `node tests/avoid.mjs` | Highway traffic, roaming cars, and how well they avoid you |
 | `node tests/places.mjs`, `node tests/trees.mjs` | Every town and venue can be reached and raced; things that break and mend |
+| `node tests/city.mjs`, `node tests/deck.mjs` | Races through the city, no dead ends, things on the pavement; driving over, under, up and down the overpass |
+| `node tests/tutorial.mjs`, `node tests/calls.mjs` | The whole opening; the co-driver calls every corner once and early |
+| `node tests/waypoint.mjs` | Setting, following and reaching a waypoint |
 | `node tests/phone.mjs` | Touch controls and phone layout |
 | `npm run audit` | Checks grades, corner radii and junctions, and draws a map |
 | `npm run plan-roads` | Re-plans the whole road network. Takes an hour or more; `RESUME=1` picks up from the last saved stage |

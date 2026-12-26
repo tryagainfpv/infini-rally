@@ -5,6 +5,7 @@
 // crosses in front, comes back down the other side and falls in behind as the car pulls away. Every time.
 import {groundHeight,WATER,obstaclesNear} from './world.js';
 import {clamp,lerp,sstep,wrapPi} from './util.js';
+import {slabOver} from './deck.js';
 const H=1/30,oc=[],TAU=Math.PI*2;
 // a running average three times over: close to a bell curve, and the same looking forward as back. s is in seconds
 function smooth(a,s,n=a.length){const w=Math.max(1,Math.round(s/H));let x=a;for(let k=0;k<3;k++){let q=0,c=0;const o=new Float64Array(n);for(let i=0;i<Math.min(n,w);i++){q+=x[i];c++}for(let i=0;i<n;i++){if(i+w<n){q+=x[i+w];c++}if(i-w-1>=0){q-=x[i-w-1];c--}
@@ -31,7 +32,7 @@ export function fly(rec,k,N){
       // out past the outside of the bend, which is where its speed would carry it anyway
       const ahead=Math.min(M-1,w.lo+Math.round(.9/H)),turn=wrapPi(dir(S[ahead])-dir(S[i0]));let g=Math.abs(turn)>.12?-Math.sign(turn):(loops.length%2?1:-1);
       // how much room is there beside the line? Three and a half metres is always there; take more where it is open
-      let R=[0,0];for(const[h,sd]of[[0,1],[1,-1]]){let r=5.6;for(let d=0;d<=5;d++){const sq=S[Math.min(M-1,i0+Math.round((.5+d*.7)/H))]+d*.8-1,y=dir(sq);on(sq,p);for(let l=2.6;l<=5.6;l+=.6){const x=p[0]+Math.cos(y)*l*sd,z=p[2]-Math.sin(y)*l*sd;obstaclesNear(x,z,4,oc);if(oc.some(o=>!o.gone&&(o.tree?Math.hypot(o.x-x,o.z-z)<2.3:(o.box||o.rock||o.kind==='pole')&&Math.hypot(o.x-x,o.z-z)<(o.box?Math.hypot(o.hx,o.hz)+.4:1)))||groundHeight(x,z)>p[1]+1.6){r=Math.min(r,l-.5);break}}}R[h]=clamp(r,3.5,5.0)}
+      let R=[0,0];for(const[h,sd]of[[0,1],[1,-1]]){let r=5.6;for(let d=0;d<=5;d++){const sq=S[Math.min(M-1,i0+Math.round((.5+d*.7)/H))]+d*.8-1,y=dir(sq);on(sq,p);for(let l=2.6;l<=5.6;l+=.6){const x=p[0]+Math.cos(y)*l*sd,z=p[2]-Math.sin(y)*l*sd;obstaclesNear(x,z,4,oc);if(oc.some(o=>!o.gone&&(o.tree?Math.hypot(o.x-x,o.z-z)<2.3:(o.box||o.rock||o.kind==='pole')&&Math.hypot(o.x-x,o.z-z)<(o.box?Math.hypot(o.hx,o.hz)+.4:1)))||groundHeight(x,z,p[1])>p[1]+1.6){r=Math.min(r,l-.5);break}}}R[h]=clamp(r,3.5,5.0)}
       let an=0,rate=.35,S1=V[i0],i=i0;for(;i<M&&an<TAU;i++){ph[i]=an;side[i]=g;wide[i]=Math.sin(an)*g>0?R[0]:R[1];
         // the speed it came in with, wearing off. Whatever the car no longer uses goes into the loop
         S1+=(Math.max(V[i]+1.2,5)-S1)*H/2.4;const gap=an<Math.PI/2?S[i]-F[i]:5.6,over=Math.max(0,S1-V[i]),tangent=Math.max(1,Math.hypot(gap*Math.sin(an),wide[i]*Math.cos(an)));let want=an<Math.PI?clamp((over+1.6)/tangent,1.0,1.5):1.15;want*=an>5.0?lerp(1,.6,(an-5.0)/1.28):1;rate+=(want-rate)*H*2.6;an+=rate*H}
@@ -42,7 +43,7 @@ export function fly(rec,k,N){
       for(let o=0;o<rec.C.length;o++)if(o!==k){const E=rec.C[o],r=Math.min(m-1,Math.max(0,Math.round((t0+(a+i)*H-t0)/((T[m-1]-t0)/(m-1)))))*N;if(E[r+19]===0)continue;const d=Math.hypot(E[r]-PX[i],E[r+2]-PZ[i]);if(d<4.2&&Math.abs(E[r+1]-Y[i])<4)up[i]=Math.max(up[i],E[r+1]+1.75-PY[i])}}
     // lift early for them, not at the last moment
     const U=grid(M);for(let i=0;i<M;i++){let x=0;for(let j=Math.max(0,i-14);j<=Math.min(M-1,i+14);j++)if(up[j]>x)x=up[j];U[i]=x}const W=smooth(U,.3);for(let i=0;i<M;i++)PY[i]+=W[i];
-    const x=smooth(PX,.33),z=smooth(PZ,.33);for(let k=0;k<2;k++){for(let i=0;i<M;i++){const dx=x[i]-X[i],dz=z[i]-Z[i],d=Math.hypot(dx,dz)||1;if(d<3){x[i]=X[i]+dx/d*3;z[i]=Z[i]+dz/d*3}}x.set(smooth(x,.10));z.set(smooth(z,.10))}let y=smooth(PY,.36);for(let i=0;i<M;i++)y[i]=Math.max(y[i],Math.max(groundHeight(x[i],z[i]),WATER)+.65);y=smooth(y,.16);
+    const x=smooth(PX,.33),z=smooth(PZ,.33);for(let k=0;k<2;k++){for(let i=0;i<M;i++){const dx=x[i]-X[i],dz=z[i]-Z[i],d=Math.hypot(dx,dz)||1;if(d<3){x[i]=X[i]+dx/d*3;z[i]=Z[i]+dz/d*3}}x.set(smooth(x,.10));z.set(smooth(z,.10))}let y=smooth(PY,.36);for(let i=0;i<M;i++){y[i]=Math.max(y[i],Math.max(groundHeight(x[i],z[i],Y[i]),WATER)+.65);const s=slabOver(x[i],z[i],Y[i]);if(s!==null)y[i]=Math.min(y[i],s-.6)}y=smooth(y,.16);
     // the camera: on the car, a touch ahead of it, with slow hands
     const yw=grid(M),pt=grid(M),rl=grid(M);for(let i=0;i<M;i++){const h=dir(S[i]),lead=ph[i]?0:Math.min(1.6,V[i]*.07),dx=X[i]+Math.sin(h)*lead-x[i],dz=Z[i]+Math.cos(h)*lead-z[i];yw[i]=Math.atan2(dx,dz);pt[i]=Math.atan2(Y[i]+.12-y[i],Math.max(2,Math.hypot(dx,dz)))}unwrap(yw);const yy=smooth(yw,.33),pp=smooth(pt,.40);
     // it leans the way it is pushing: into its own turns, and against the air when it flies sideways

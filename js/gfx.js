@@ -4,6 +4,7 @@ import {W,N,CELL,HALF,SIZE,DET,DETM,heightBase} from './world.js';
 import {TT,TILE,WIN} from './tracks.js';
 import {buildTowns,lampArt,updateTowns} from './townart.js';
 import {pack,unpack} from './pack.js';
+import {deckAt} from './deck.js';
 import {rng,tileNoise,clamp,lerp,sstep} from './util.js';
 const V3=THREE.Vector3,V2=THREE.Vector2;
 export const TIMES={
@@ -23,7 +24,7 @@ float shadowAt(vec3 p,vec3 n){vec4 s=uShM*vec4(p+n*.06,1.);vec3 c=s.xyz*.5+.5;if
  r=mix(mix(a0,a1,f.x),mix(a2,a3,f.x),f.y);r=smoothstep(.3,.7,r);vec2 e=abs(c.xy-.5)*2.;return mix(r,1.,smoothstep(.85,.97,max(e.x,e.y)));}
 vec3 cel(vec3 alb,vec3 n,float sh){float d=dot(n,uSun);float l=smoothstep(.0,.05,d)*.6+smoothstep(.33,.4,d)*.4;l*=sh;return alb*(uAmb*(.86+.14*n.y)+uSunC*l*.62);}
 // headlights: every surface colour passes through here, so the beams are applied here in soft cel steps
-vec3 fog(vec3 c,vec3 p){if(uHn>0){float L=0.;for(int i=0;i<6;i++){if(i>=uHn)break;vec3 q=p-uHp[i].xyz;float d=length(q);if(d<uHp[i].w&&d>.05){float a=dot(q/d,uHd[i]);L+=(smoothstep(.60,.72,a)*.34+smoothstep(.90,.94,a)*.66)*(1.-smoothstep(.12,1.,d/uHp[i].w));}}L=min(L,1.15);L=mix(L,floor(L*5.+.6)*.2,.55);c*=1.+L*uHk*vec3(1.3,1.08,.70);}
+vec3 fog(vec3 c,vec3 p){if(uHn>0){float L=0.;for(int i=0;i<6;i++){if(i>=uHn)break;vec3 q=p-uHp[i].xyz;float d=length(q);if(d<uHp[i].w&&d>.05){float a=dot(q/d,uHd[i]);L+=(smoothstep(.60,.72,a)*.34+smoothstep(.90,.94,a)*.66)*(1.-smoothstep(.12,1.,d/uHp[i].w));}}L=min(L,1.15);L=mix(L,floor(L*5.+.6)*.2,.55);c*=1.+L*uHk*vec3(1.3,1.08,.70)*(1.-smoothstep(.35,.8,max(c.r,max(c.g,c.b))));}
  vec3 v=p-uEye;float d=length(v);float f=1.-exp(-pow(d*uFogD,1.35));f=max(f,uEdge*smoothstep(${(HALF-420).toFixed(1)},${(HALF-20).toFixed(1)},max(abs(p.x),abs(p.z))));float s=pow(max(dot(v/d,uSun),0.),6.);return mix(c,mix(uFogC,uSunC,s*.3),clamp(f,0.,1.));}
 float h12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 `;
@@ -201,7 +202,7 @@ void main(){float c=cos(iM.x),s=sin(iM.x);mat3 R=mat3(c,0.,-s,0.,1.,0.,s,0.,c);v
     for(const p of W.poles){const g=at(p.x,p.z),a0=g.p.length;if(p.tall||p.lamp){p.tall?this.mast(g,p):lampArt(g,p);sl.pole.push([a0,g.p.length,g]);continue}g.cyl([p.x,p.y-.5,p.z],[p.x,p.y+7,p.z],.13,.09,5,wood,false);const c=Math.cos(p.yaw),s=Math.sin(p.yaw);g.cyl([p.x-c*.9,p.y+6.5,p.z+s*.9],[p.x+c*.9,p.y+6.5,p.z-s*.9],.06,.06,4,wood,false);sl.pole.push([a0,g.p.length,g])}
     for(const f of W.fences){const g=at(f.x,f.z),a0=g.p.length;g.cyl([f.x,f.y-.3,f.z],[f.x,f.y+1.15,f.z],.07,.06,4,wood);for(const h of[.45,.9])g.cyl([f.x,f.y+h,f.z],[f.nx,f.ny+h,f.nz],.045,.045,4,wood.map(v=>v*1.12),false);sl.fence.push([a0,g.p.length,g])}
     for(const p of W.posts){const g=at(p.x,p.z),a0=g.p.length;g.box(p.x,p.y+.35,p.z,.055,.5,.055,[.93,.92,.88]);g.box(p.x,p.y+.72,p.z,.06,.07,.06,[.86,.20,.14]);sl.post.push([a0,g.p.length,g])}
-    for(const f of W.rails){const g=at(f.x,f.z),l=Math.hypot(f.nx-f.x,f.nz-f.z),c=(f.nz-f.z)/l,s=-(f.nx-f.x)/l,q=[.78,.80,.80],q2=[.60,.62,.63];for(const[a,b,k]of[[.42,.56,q2],[.56,.70,q],[.70,.80,q2]]){const o=k===q?.05:0;for(const d of[1,-1]){const A=[f.x+c*o*d,f.y+a,f.z+s*o*d],B=[f.nx+c*o*d,f.ny+a,f.nz+s*o*d],C=[f.nx+c*o*d,f.ny+b,f.nz+s*o*d],E=[f.x+c*o*d,f.y+b,f.z+s*o*d];d>0?g.quad(A,B,C,E,k):g.quad(B,A,E,C,k)}}g.box(f.x,f.y+.3,f.z,.05,.55,.05,[.5,.5,.5]);g.box((f.x+f.nx)/2,(f.y+f.ny)/2+.3,(f.z+f.nz)/2,.05,.55,.05,[.5,.5,.5])}
+    for(const f of W.rails){if(f.t){const g=at(f.x,f.z),c=[.52,.42,.31];for(const h of[.40,.72])g.cyl([f.x,f.y+h,f.z],[f.nx,f.ny+h,f.nz],.095,.095,5,h>.5?c:c.map(v=>v*.88),false);g.cyl([f.x,f.y-.5,f.z],[f.x,f.y+.90,f.z],.12,.11,6,c.map(v=>v*.82));continue}const g=at(f.x,f.z),l=Math.hypot(f.nx-f.x,f.nz-f.z),c=(f.nz-f.z)/l,s=-(f.nx-f.x)/l,q=[.78,.80,.80],q2=[.60,.62,.63];for(const[a,b,k]of[[.42,.56,q2],[.56,.70,q],[.70,.80,q2]]){const o=k===q?.05:0;for(const d of[1,-1]){const A=[f.x+c*o*d,f.y+a,f.z+s*o*d],B=[f.nx+c*o*d,f.ny+a,f.nz+s*o*d],C=[f.nx+c*o*d,f.ny+b,f.nz+s*o*d],E=[f.x+c*o*d,f.y+b,f.z+s*o*d];d>0?g.quad(A,B,C,E,k):g.quad(B,A,E,C,k)}}g.box(f.x,f.y+.3,f.z,.05,.55,.05,[.5,.5,.5]);g.box((f.x+f.nx)/2,(f.y+f.ny)/2+.3,(f.z+f.nz)/2,.05,.55,.05,[.5,.5,.5])}
     this.pass(at);
     this.speedway(g,sl,at);
     this.stM=mat(`attribute vec3 color;varying vec3 vP,vC,vN;void main(){vP=position;vC=color;vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
@@ -290,9 +291,9 @@ void main(){vec4 c=texture2D(tC,u);float z=iz(vec2(0.)),l=iz(vec2(-1.,0.)),r=iz(
     const me=new THREE.Mesh(g,this.pm);me.frustumCulled=false;this.ps=new THREE.Scene;this.ps.add(me)}
   resize(w,h,dpr){this.w=w;this.h=h;this.dpr=dpr;this.r.setPixelRatio(1);const k=dpr*this.scale,W1=Math.max(2,Math.round(w*k)),H1=Math.max(2,Math.round(h*k));this.r.setSize(W1,H1,false);this.rt.setSize(W1,H1);this.pm.uniforms.px.value.set(1/W1,1/H1);this.pm.uniforms.uW.value=Math.max(1,H1/1000);this.cam.aspect=w/h;this.cam.updateProjectionMatrix()}
   render(fx,fz){
-    const c=this.cam;this.r.info.reset();c.updateMatrixWorld();updateTowns(this,c.position.x,c.position.z,1/60);{const far=[700,1100,1700][this.q]+Math.max(0,c.position.y-200);for(const q of this.chunks)q.me.visible=Math.hypot(q.x-c.position.x,q.z-c.position.z)<far+q.r}U.uEye.value.copy(c.position);this.updateTerrain(lerp(fx,c.position.x,.35),lerp(fz,c.position.z,.35));this.updateTrees(c.position.x,c.position.z,c.position.y);this.syncTracks(U.uFoc.value.x,U.uFoc.value.y);
+    const c=this.cam;this.r.info.reset();c.updateMatrixWorld();updateTowns(this,c.position.x,c.position.z,1/60);{const far=[700,1100,1700][this.q]+Math.max(0,c.position.y-200);const k=[.55,.75,1][this.q],up=Math.max(0,c.position.y-200);for(const q of this.chunks)q.me.visible=Math.hypot(q.x-c.position.x,q.z-c.position.z)<(q.far?q.far*k+up:far)+q.r}U.uEye.value.copy(c.position);this.updateTerrain(lerp(fx,c.position.x,.35),lerp(fz,c.position.z,.35));this.updateTrees(c.position.x,c.position.z,c.position.y);this.syncTracks(U.uFoc.value.x,U.uFoc.value.y);
     // sun shadow, snapped to texels
-    const s=this.shC,R=U.uShR.value=[38,55,68][this.q],sun=U.uSun.value,dir=c.getWorldDirection(new V3),cx=c.position.x+dir.x*R*.55,cz=c.position.z+dir.z*R*.55,cy=heightBase(cx,cz);s.left=s.bottom=-R;s.right=s.top=R;s.up.set(0,1,0);s.position.set(cx,cy,cz).addScaledVector(sun,200);s.lookAt(cx,cy,cz);s.updateMatrixWorld();s.updateProjectionMatrix();
+    const s=this.shC,R=U.uShR.value=[38,55,68][this.q],sun=U.uSun.value,dir=c.getWorldDirection(new V3),cx=c.position.x+dir.x*R*.55,cz=c.position.z+dir.z*R*.55,cy=deckAt(cx,cz,c.position.y)?.h??heightBase(cx,cz);s.left=s.bottom=-R;s.right=s.top=R;s.up.set(0,1,0);s.position.set(cx,cy,cz).addScaledVector(sun,200);s.lookAt(cx,cy,cz);s.updateMatrixWorld();s.updateProjectionMatrix();
     const tx=2*R/this.shS,o=new V3().applyMatrix4(s.matrixWorldInverse),dx=o.x%tx,dy=o.y%tx,rt=new V3().setFromMatrixColumn(s.matrixWorld,0),up=new V3().setFromMatrixColumn(s.matrixWorld,1);s.position.addScaledVector(rt,dx).addScaledVector(up,dy);s.updateMatrixWorld();U.uShM.value.multiplyMatrices(s.projectionMatrix,s.matrixWorldInverse);
     U.uSh.value=null;const list=this.casters;for(const m of list){m._m=m.material;m.material=m.material.depth}this.r.setRenderTarget(this.shRT);this.r.clear();this.r.render(this.scene,s);for(const m of list)m.material=m._m;U.uSh.value=this.shRT.depthTexture;
     this.r.setRenderTarget(this.rt);this.r.setClearColor(0,0);this.r.clear();this.r.render(this.scene,c);this.r.setRenderTarget(null);this.r.render(this.ps,this.pc)}

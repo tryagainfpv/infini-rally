@@ -23,7 +23,7 @@ export const civMat=()=>mat(VSH(false),FSH,{side:THREE.DoubleSide});
 const wheelMat=()=>mat(VSH(true),FSH,{side:THREE.DoubleSide});
 const inst=(g,m,n,at)=>{const G=new THREE.InstancedBufferGeometry;for(const k in g.attributes)G.setAttribute(k,g.attributes[k]);const me=new THREE.InstancedMesh(G,m,n);me.frustumCulled=false;me.instanceMatrix.setUsage(THREE.DynamicDrawUsage);me.A={};for(const k of at){const a=new THREE.InstancedBufferAttribute(new Float32Array(n*4),4);a.setUsage(THREE.DynamicDrawUsage);G.setAttribute(k,a);me.A[k]=a}G.instanceCount=n;me.count=0;return me};
 // ---------------------------------------------------------------- the ring as one closed line
-function ringPath(){const E=W.edges.map((e,i)=>({e,i})).filter(q=>(q.e.asph|0)===2);if(!E.length)return null;const used=new Set,pts=[];let c=E[0],n=c.e.b;pts.push(...c.e.pts.map(p=>[p[0],p[1]]));used.add(c.i);
+function ringPath(){const E=W.edges.map((e,i)=>({e,i})).filter(q=>(q.e.asph|0)===2&&!q.e.av);if(!E.length)return null;const used=new Set,pts=[];let c=E[0],n=c.e.b;pts.push(...c.e.pts.map(p=>[p[0],p[1]]));used.add(c.i);
   for(;;){c=E.find(q=>!used.has(q.i)&&(q.e.a===n||q.e.b===n));if(!c)break;used.add(c.i);const P=c.e.a===n?c.e.pts:c.e.pts.slice().reverse();for(let i=1;i<P.length;i++)pts.push([P[i][0],P[i][1]]);n=c.e.a===n?c.e.b:c.e.a}
   if(Math.hypot(pts[0][0]-pts.at(-1)[0],pts[0][1]-pts.at(-1)[1])<.5)pts.pop();else if(n!==E[0].e.a)return null;
   let m=pts.length;for(let q=0;q<4;q++){const o=pts.map(p=>p.slice());for(let i=0;i<m;i++)for(const k of[0,1])pts[i][k]=o[i][k]*.5+(o[(i+m-1)%m][k]+o[(i+1)%m][k])*.25}

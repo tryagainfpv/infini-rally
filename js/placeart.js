@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {W,heightBase} from './world.js';
 import {pack} from './pack.js';
 import {rng,lerp,clamp} from './util.js';
+import {cityArt} from './citybuild.js';
 const WHT=[.97,.96,.92],GREY=[.62,.63,.62],DK=[.24,.25,.27];
 // facades: four bays by four floors to a tile, so no two windows side by side are quite the same
 export const FACADES={
@@ -16,9 +17,10 @@ export function buildPlaces(gfx,o){const{mat,Geo,TG,add,M,D,LY,ns}=o,R=rng(20260
   const C=W.city,frame=(t,ox,oy,oz,X,Z,yaw)=>{const c=Math.cos(yaw),s=Math.sin(yaw);t.x=q=>[X+c*q[0]+s*q[2]-ox,q[1]-oy,Z-s*q[0]+c*q[2]-oz]};
   const cell=new Map,cg=(u,v)=>{const k=Math.floor((u+300)/100)+'_'+Math.floor((v+240)/80);let q=cell.get(k);if(!q){const[x,z]=C.to((Math.floor((u+300)/100)+.5)*100-300,(Math.floor((v+240)/80)+.5)*80-240);cell.set(k,q=Object.assign(new TG,{ox:x,oz:z}))}return q};
   const Y=C.h;
-  for(const b of C.b2){const t=cg(b.u,b.v),[X,Z]=C.to(b.u,b.v);frame(t,t.ox,Y,t.oz,X,Z,C.yaw+b.f);t.x=(f=>q=>f([q[0],q[1]+Y,q[2]]))(t.x);const w=b.hx,d=b.hz,h=b.h;
+  for(const b of C.b2){const t=cg(b.u,b.v),[X,Z]=C.to(b.u,b.v);frame(t,t.ox,Y,t.oz,X,Z,C.yaw+b.f);t.x=(f=>q=>f([q[0],q[1]+Y+(b.y-C.h),q[2]]))(t.x);const w=b.hx,d=b.hz,h=b.h;
     const wrap=(w,d,y0,y1,col,l,s)=>{t.wall(-w,d,w,d,y0,y1,col,l,s);t.wall(w,d,w,-d,y0,y1,col,l,s);t.wall(w,-d,-w,-d,y0,y1,col,l,s);t.wall(-w,-d,-w,d,y0,y1,col,l,s)},cap=(w,d,y,col,l)=>t.quad([-w,y,d],[w,y,d],[w,y,-d],[-w,y,-d],col,l,0,0,w/2,d/2);
     const roofBits=(w,d,y,n)=>{for(let i=0;i<n;i++){const a=.7+R()*1.7,e=.6+R()*1.3,k=.5+R()*.8;t.box((R()*2-1)*(w-a-1),y+k,(R()*2-1)*(d-e-1),a,k,e,tint(R(),[GREY,[.72,.73,.70],[.50,.52,.53]]),R()<.4?LY.iron:LY.plain)}};
+    {const g=b.lo-b.y;t.box(0,g/2+.05,0,w+.04,-g/2+.05,d+.04,[.62,.60,.56],LY.stone)}
     if(b.kind==='tower'){const gl=b.r<.5,col=tint(b.q,gl?GLASS:CONC),L=gl?LY.offA:LY.offB,trim=gl?[.80,.83,.83]:col.map(v=>v*.86),step=b.fl>11&&b.s<.6,h1=step?Math.floor(b.fl*.62)*3.2+4.4:h,w2=w*.78,d2=d*.78;
       // a tall lobby, then the floors, then often a narrower top
       wrap(w-.5,d-.5,0,4.4,[.80,.82,.80],LY.shopW,4.4);for(const x of[-1,-.5,0,.5,1])for(const z of[1,-1])t.box(x*(w-.35),2.2,z*(d-.35),.34,2.2,.34,trim);for(const x of[1,-1])t.box(x*(w-.35),2.2,0,.34,2.2,.34,trim);t.box(0,4.5,0,w+.12,.22,d+.12,trim);
@@ -39,6 +41,7 @@ export function buildPlaces(gfx,o){const{mat,Geo,TG,add,M,D,LY,ns}=o,R=rng(20260
   const flat=(u0,u1,v0,v1,y,col,l,s,m)=>{const t=cg((u0+u1)/2,(v0+v1)/2),P=(u,v)=>{const[x,z]=C.to(u,v);return[x-t.ox,y,z-t.oz]};t.x=null;t.quad(P(u0,v1),P(u1,v1),P(u1,v0),P(u0,v0),col,l,u0/s,v0/s,u1/s,v1/s);if(m){for(const[a,b,c,d]of[[u0,v1,u1,v1],[u1,v1,u1,v0],[u1,v0,u0,v0],[u0,v0,u0,v1]]){const A=P(a,b),B=P(c,d);t.quad([A[0],y-.2,A[2]],[B[0],y-.2,B[2]],B,A,[.86,.85,.80],LY.plain)}}};
   for(const[u0,u1,v0,v1]of C.slabs)flat(u0,u1,v0,v1,.045,[.78,.77,.73],LY.pave,4,1);
   for(const[k,u0,u1,v0,v1]of C.quads)if(k==='lot'){flat(u0,u1,v0,v1,.06,[.34,.35,.37],LY.tar,6);for(const v of[v0+5,(v0+v1)/2,v1-5])for(let u=u0+4;u<u1-3;u+=2.75)flat(u-.06,u+.06,v-(v===(v0+v1)/2?5.6:0),v+(v===(v0+v1)/2?5.6:0)+(v<(v0+v1)/2?5.2:v>(v0+v1)/2?0:0)-(0),.075,[.92,.91,.86],LY.plain,1),v>(v0+v1)/2&&flat(u-.06,u+.06,v-5.2,v,.075,[.92,.91,.86],LY.plain,1)}else flat(u0,u1,v0,v1,.07,[.58,.70,.44],LY.leaf,3);
+  cityArt({TG,add,M,LY,ns,pack,slices:gfx.slices,chunks:gfx.chunks});
   // park: paths crossing under a clock tower
   {const P=[[-96,96,-2.4,2.4],[-2.4,2.4,-76,76]];for(const q of P)flat(...q,.05,[.82,.76,.64],LY.gravel,4);const t=cg(10,10),[X,Z]=C.to(0,0);frame(t,t.ox,0,t.oz,X,Z,C.yaw);const st=[.86,.82,.74];for(let i=0;i<24;i++){const a=i/24*6.2832,b=(i+1)/24*6.2832,r=17;t.tri([0,.06,0],[Math.sin(a)*r,.06,Math.cos(a)*r],[Math.sin(b)*r,.06,Math.cos(b)*r],[.80,.78,.72],LY.pave,[0,0],[Math.sin(a)*4,Math.cos(a)*4],[Math.sin(b)*4,Math.cos(b)*4])}
     t.box(0,.4,0,2.8,.4,2.8,st,LY.stone);t.box(0,8,0,2,8,2,st,LY.stone);for(const y of[4,11.6,16])t.box(0,y,0,2.2,.16,2.2,[.94,.91,.84]);for(const[nx,nz]of[[0,1],[1,0],[0,-1],[-1,0]]){const F=(u,v,e)=>[nx*e+nz*u,v,nz*e-nx*u];t.quad(F(-.8,5,2.04),F(.8,5,2.04),F(.8,9.6,2.04),F(-.8,9.6,2.04),[.6,.58,.54],LY.arch);for(let i=0;i<20;i++){const a=i/20*6.2832,b=(i+1)/20*6.2832,r=1.35;t.tri(F(0,13.8,2.06),F(Math.cos(a)*r,13.8+Math.sin(a)*r,2.06),F(Math.cos(b)*r,13.8+Math.sin(b)*r,2.06),[.97,.96,.90],0,[0,0],[1,0],[1,1])}t.quad(F(-.05,13.7,2.09),F(.05,13.7,2.09),F(.05,14.9,2.09),F(-.05,14.9,2.09),[.1,.1,.12]);t.quad(F(0,13.75,2.09),F(.8,13.75,2.09),F(.8,13.87,2.09),F(0,13.87,2.09),[.1,.1,.12]);t.tri(F(-2.3,16.2,2.3),F(2.3,16.2,2.3),[0,21.5,0],[.34,.46,.42],LY.slate,[0,0],[2,0],[1,2.4])}t.x=null}

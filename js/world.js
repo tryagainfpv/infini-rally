@@ -1,7 +1,10 @@
 // Terrain, road network, villages, forests and collision data. Pure data, no rendering.
 import {clamp,lerp,sstep,rng,makeNoise,tileNoise} from './util.js';
-import {ROADS} from './roads.js';
+import {ROADS} from './roads-city.js';
+import {buildDeck,deckAt,deckRails,nearDeck} from './deck.js';
+import {cityPiers,tame} from './citybuild.js';
 import {layTowns,country} from './towns.js';
+import {layCountryside,layGuardRails} from './roadside.js';
 import {placeGround,placeThings,placeLines} from './places.js';
 export const N=4096,CELL=2.25,SIZE=N*CELL,HALF=SIZE/2,WATER=0;
 // Road kinds: 0 dirt, 1 tarmac, 2 ring highway. roadA holds the kind and blends between them at junctions.
@@ -30,7 +33,7 @@ export const roadDist=(x,z)=>bil(W.roadD,x,z);
 export const roadKind=(x,z)=>bil(W.roadA,x,z);
 export const roadAsph=(x,z)=>Math.min(1,bil(W.roadA,x,z));
 export function forestAt(x,z){const i=clamp(Math.round((x+HALF)/CELL),0,N-1),j=clamp(Math.round((z+HALF)/CELL),0,N-1);return W.norm[ix(i,j)*4+2]/255}
-export function normalAt(x,z,out){const e=.9;const a=heightBase(x-e,z)-heightBase(x+e,z),b=heightBase(x,z-e)-heightBase(x,z+e),l=1/Math.hypot(a,2*e,b);out.set(a*l,2*e*l,b*l);return out}
+export function normalAt(x,z,out,y){const u=deckAt(x,z,y);if(u)return out.set(u.nx,u.ny,u.nz);const e=.9;const a=heightBase(x-e,z)-heightBase(x+e,z),b=heightBase(x,z-e)-heightBase(x,z+e),l=1/Math.hypot(a,2*e,b);out.set(a*l,2*e*l,b*l);return out}
 function detailAt(x,z){const p=x/DETM*DET,q=z/DETM*DET,i=Math.floor(p),j=Math.floor(q),u=p-i,v=q-j,m=DET-1,a=i&m,b=(i+1)&m,c=(j&m)*DET,d=((j+1)&m)*DET,D=W.detail;
   return (D[a+c]*(1-u)+D[b+c]*u)*(1-v)+(D[a+d]*(1-u)+D[b+d]*u)*v}
 // Small scale relief. Mirrors relief() in the terrain vertex shader.
@@ -43,7 +46,8 @@ export function relief(x,z,d,a){
   return h;
 }
 let tracks=null;export const setTracks=t=>tracks=t;
-export function groundHeight(x,z){const d=roadDist(x,z),a=roadKind(x,z);let h=heightBase(x,z)+relief(x,z,d,a);if(tracks)h+=tracks.offset(x,z);return h}
+// y: how high up whoever asks is. On the viaduct that gives the deck; without it, or from below, always the land
+export function groundHeight(x,z,y){const u=deckAt(x,z,y);if(u)return u.h;const d=roadDist(x,z),a=roadKind(x,z);let h=heightBase(x,z)+relief(x,z,d,a);if(tracks)h+=tracks.offset(x,z);return h}
 
 // ---------------------------------------------------------------- generation
 class Heap{constructor(){this.a=[]}push(k,v){const a=this.a;a.push([k,v]);let i=a.length-1;while(i){const p=(i-1)>>1;if(a[p][0]<=a[i][0])break;[a[p],a[i]]=[a[i],a[p]];i=p}}
@@ -90,14 +94,16 @@ export function survey(){
   return{co,ch,cslope,M,C,n1,n2,n3,R,T0,inSite,sites};
 }
 // Roads are planned offline (tools/plan.mjs) and stored as delta-coded points: x, z in 10 cm steps, height in 2 cm steps
-export function unpackRoads(D){const b=atob(D.pts),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);const a=new Int16Array(u.buffer);let o=0;W.nodes=D.nodes.map(([x,z,h,f])=>({x,z,h,e:[],ring:!!(f&1),gate:!!(f&2),top:!!(f&4),sg:f&8?'air':f&16?'drift':''}));W.edges=D.edges.map(([A,B,asph,f,rid,s0,n],id)=>{const pts=[],n0=W.nodes[A];let x=Math.round(n0.x*10),z=Math.round(n0.z*10),h=Math.round(n0.h*50),len=0;for(let i=0;i<n;i++){x+=a[o++];z+=a[o++];h+=a[o++];pts.push([x/10,z/10,h/50]);if(i)len+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1])}W.nodes[A].e.push(id);W.nodes[B].e.push(id);return{a:A,b:B,asph,pts,len,tg:f&1,st:f&2?1:0,rid,s0}})}
+export function unpackRoads(D){const b=atob(D.pts),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);const a=new Int16Array(u.buffer);let o=0;W.nodes=D.nodes.map(([x,z,h,f])=>({x,z,h,e:[],ring:!!(f&1),gate:!!(f&2),top:!!(f&4),sg:f&8?'air':f&16?'drift':''}));W.edges=D.edges.map(([A,B,asph,f,rid,s0,n],id)=>{const pts=[],n0=W.nodes[A];let x=Math.round(n0.x*10),z=Math.round(n0.z*10),h=Math.round(n0.h*50),len=0;for(let i=0;i<n;i++){x+=a[o++];z+=a[o++];h+=a[o++];pts.push([x/10,z/10,h/50]);if(i)len+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1])}W.nodes[A].e.push(id);W.nodes[B].e.push(id);return{a:A,b:B,asph:f&8?2:asph,av:f&8?1:0,pts,len,tg:f&1,st:f&2?1:0,up:f&4?1:0,rid,s0}})}
+// the upper level (viaduct and ramps) is kept aside while the land is shaped and dressed, and joins the road graph when that is done
+function shelve(){buildDeck();W.upper=W.edges.filter(e=>e.up);if(!W.upper.length)return;const old=W.edges;W.edges=old.filter(e=>!e.up);const m=new Map(W.edges.map((e,i)=>[e,i]));for(const n of W.nodes)n.e=n.e.filter(i=>!old[i].up).map(i=>m.get(old[i]))}
 
 export async function generate(progress){
   const step=async(p,t)=>{progress(p,t);await new Promise(r=>setTimeout(r,0))};
   await step(.03,'Raising the hills');
   const{co,ch,cslope,M,C,n1,n2,n3,R,T0,inSite}=survey(),V=W.villages,dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
   await step(.08,'Surveying roads');
-  unpackRoads(ROADS);W.villages.forEach((v,i)=>v.yaw=ROADS.vyaw[i]);
+  unpackRoads(ROADS);shelve();W.villages.forEach((v,i)=>v.yaw=ROADS.vyaw[i]);
   // --- full resolution heights
   await step(.1,'Shaping terrain');
   const cub=(a,b,c,d,t)=>b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)));
@@ -150,26 +156,27 @@ export async function generate(progress){
   const place=(kind,x,z,yaw,hx,hz,h,extra)=>{const c=Math.cos(yaw),s=Math.sin(yaw);let lo=1e9,hi=-1e9;for(const[a,b]of[[1,1],[1,-1],[-1,1],[-1,-1],[0,0]]){const y=heightBase(x+c*a*hx+s*b*hz,z-s*a*hx+c*b*hz);lo=Math.min(lo,y);hi=Math.max(hi,y)}
     const o={kind,x,z,yaw,hx,hz,h,y:lerp(lo,hi,.75),lo,...extra};W.houses.push(o);return o};
   // each barn stands a short track away from a quiet dirt road
-  const barnAt=[],seek=(R,N)=>{for(let t=0;t<6000&&barnAt.length<N;t++){const e=W.edges[Math.floor(R()*W.edges.length)];if(e.asph||e.pts.length<50)continue;const i=20+Math.floor(R()*(e.pts.length-40)),p=e.pts[i],q=e.pts[i+1],md=1500*(1-t/9000);if(barnAt.some(b=>Math.hypot(b.x-p[0],b.z-p[1])<md)||V.some(v=>Math.hypot(v.x-p[0],v.z-p[1])<300)||W.sites.some(o=>o.out(p[0],p[1])<200))continue;const l=Math.hypot(q[0]-p[0],q[1]-p[1]),sd=R()<.5?1:-1,nx=(q[1]-p[1])/l*sd,nz=-(q[0]-p[0])/l*sd,h=o=>heightBase(p[0]+nx*o,p[1]+nz*o);if(Math.abs(h(18)-p[2])>2.2||Math.abs(h(28)-p[2])>3||h(20)<3||roadDist(p[0]+nx*22,p[1]+nz*22)<16)continue;barnAt.push({x:p[0],z:p[1],h:p[2],nx,nz})}};seek(R,5);seek(rng(90417),7);
-  barnAt.forEach((nd,i)=>{let bx=nd.nx,bz=nd.nz,best=null;for(let a=0;a<12;a++)for(const r of[17,22,28]){const t=Math.atan2(bx,bz)+(a%2?1:-1)*Math.ceil(a/2)*.5,x=nd.x+Math.sin(t)*r,z=nd.z+Math.cos(t)*r;if(roadDist(x,z)<12)continue;const c=Math.abs(heightBase(x,z)-nd.h)+a*.4;if(!best||c<best.c)best={x,z,t,c}}
-    if(!best)return;const yaw=Math.atan2(nd.x-best.x,nd.z-best.z);
+  // (found once by looking along the dirt roads, and kept: they are secrets people have already gone out and found)
+  const barnAt=[[1571,1423.2,.64350111,'skarn'],[-2771.2585910347398,-1046.0309155292318,.36744847,'vesper'],[2909.158204169286,-369.2008219835705,1.87171656,'marrow'],[-.6084367766420031,-2299.4843677664303,-3.0419240,'hearse'],[450.4611585357959,-629.3886081660816,-2.26124278,'tuck'],[-527.0525728683793,1226.3442952686114,-1.77481431,'dozy'],[886.979184719829,3023.1791847198283,.78539816,'lumen']];
+  barnAt.forEach(([bx,bz,yaw,car],i)=>{const best={x:bx,z:bz};
     const y=heightBase(best.x,best.z);for(let j=-9;j<=9;j++)for(let q=-9;q<=9;q++){const I=Math.round((best.x+HALF)/CELL)+q,J=Math.round((best.z+HALF)/CELL)+j,k=ix(I,J),d=Math.hypot(q,j)*CELL;if(W.roadD[k]>4)H[k]=lerp(y,H[k],sstep(8,13,d))}
     {const cc=Math.cos(yaw),ss=Math.sin(yaw);for(let j=-11;j<=11;j++)for(let q=-11;q<=11;q++){const I=Math.round((best.x+HALF)/CELL)+q,J=Math.round((best.z+HALF)/CELL)+j,k=ix(I,J),dx=I*CELL-HALF-best.x,dz=J*CELL-HALF-best.z,lx=Math.abs(cc*dx-ss*dz),lz=ss*dx+cc*dz,e=Math.max(lx-(lz>5?1.6:3.4),-5-lz,lz-15)+2.6;if(e<W.roadD[k]){W.roadD[k]=Math.max(e,1.4);W.roadS[k]=W.roadD[k]*256;W.roadA[k]=0}}}
-    const b=place('barn',best.x,best.z,yaw,4.2,5.6,4.6,{});b.y=y;W.barns.push({x:best.x,z:best.z,y,yaw,car:'',id:i});
+    const b=place('barn',best.x,best.z,yaw,4.2,5.6,4.6,{});b.y=y;W.barns.push({x:best.x,z:best.z,y,yaw,car,id:i});
     // three walls, open front
     const c=Math.cos(yaw),s=Math.sin(yaw),wall=(lx,lz,hx,hz)=>W.boxes.push({x:best.x+c*lx+s*lz,z:best.z-s*lx+c*lz,yaw,hx,hz,y0:y-1,y1:y+4.6});wall(4.1,0,.2,5.6);wall(-4.1,0,.2,5.6);wall(0,-5.5,4.2,.2)});
-  // who is in which: the further from the start, the stranger the car, and the one they said was crushed is furthest of all
-  W.barns.slice().sort((p,q)=>Math.hypot(p.x-T0.x,p.z-T0.z)-Math.hypot(q.x-T0.x,q.z-T0.z)).forEach((b,i)=>b.car=['tuck','dozy','skarn','hearse','marrow','lumen','vesper'][i]);
-  country();
+  country();layCountryside();
   // ground already spoken for: no trees, rocks or bushes here
-  const occ=new Uint8Array(N*N);{const mark=(x,z,q)=>{const i0=Math.floor((x-q+HALF)/CELL),i1=Math.ceil((x+q+HALF)/CELL),j0=Math.floor((z-q+HALF)/CELL),j1=Math.ceil((z+q+HALF)/CELL);for(let j=Math.max(0,j0);j<=Math.min(N-1,j1);j++)for(let i=Math.max(0,i0);i<=Math.min(N-1,i1);i++)if(Math.hypot(i*CELL-HALF-x,j*CELL-HALF-z)<q)occ[ix(i,j)]=1};for(const b of W.boxes)mark(b.x,b.z,Math.hypot(b.hx,b.hz)+2);for(const b of W.tprops)mark(b.x,b.z,1.8);for(const b of W.decor)mark(b.x,b.z,2.4);for(const b of W.tfences){mark((b.x+b.nx)/2,(b.z+b.nz)/2,1.6)}for(const L of W.lots){for(let u=-L.w/2;u<=L.w/2;u+=2)for(let w=0;w>=-L.d;w-=2)mark(...L.to(u,w),1.6)}for(const L of W.look)for(let u=-10;u<=10;u+=3)for(let w=-24;w<=0;w+=3)mark(...L.to(u,w),2.4)}
+  const occ=new Uint8Array(N*N);{const mark=(x,z,q)=>{const i0=Math.floor((x-q+HALF)/CELL),i1=Math.ceil((x+q+HALF)/CELL),j0=Math.floor((z-q+HALF)/CELL),j1=Math.ceil((z+q+HALF)/CELL);for(let j=Math.max(0,j0);j<=Math.min(N-1,j1);j++)for(let i=Math.max(0,i0);i<=Math.min(N-1,i1);i++)if(Math.hypot(i*CELL-HALF-x,j*CELL-HALF-z)<q)occ[ix(i,j)]=1};for(const b of W.boxes)mark(b.x,b.z,Math.hypot(b.hx,b.hz)+2);for(const b of W.tprops)mark(b.x,b.z,1.8);for(const b of W.decor)mark(b.x,b.z,2.4);for(const b of W.tfences){mark((b.x+b.nx)/2,(b.z+b.nz)/2,1.6)}for(const L of W.lots){for(let u=-L.w/2;u<=L.w/2;u+=2)for(let w=0;w>=-L.d;w-=2)mark(...L.to(u,w),1.6)}for(const[F,a,b,c,d]of W.plots)for(let u=a;u<=b;u+=2)for(let w=c;w<=d;w+=2)mark(...F.to(u,w),1.8);for(const L of W.look)for(let u=-10;u<=10;u+=3)for(let w=-24;w<=0;w+=3)mark(...L.to(u,w),2.4)}
   // --- poles on the main roads
   for(const e of W.edges)if(e.asph&&!e.tg&&!e.st)for(let i=6;i<e.pts.length-6;i+=14){const p=e.pts[i],q=e.pts[i+1],dx=q[0]-p[0],dz=q[1]-p[1],l=Math.hypot(dx,dz),po=halfW(e.asph)+3,x=p[0]+dz/l*po,z=p[1]-dx/l*po;if(roadDist(x,z)<halfW(roadKind(x,z))+2||!freeSpot(x,z,1))continue;W.poles.push({x,z,y:heightBase(x,z),yaw:Math.atan2(dx,dz)})}
   // --- trees. The whole country holds over a million, so each 64 m tile grows its own the first time anything looks at it. The seed is
   // the tile's place on the map: everybody gets the same forest, whichever way they drive in
   // six trees by the highway that would stand in the way of the drone in the opening shot
-  {const BARE=[[-3880.7,1542.9],[-3873,1516.9],[-3864.4,1500.9],[-3822.1,1451.5],[-3812.6,1430.9],[-3799.6,1404.5]];const TC=64,tn=SIZE/TC,GR=TC/12,tiles=new Array(tn*tn),none=new Float32Array(0),lot=new Map();for(const t of W.lotTrees){const k=Math.floor((t[1]+HALF)/TC)*tn+Math.floor((t[0]+HALF)/TC);(lot.get(k)||lot.set(k,[]).get(k)).push(t)}
-   const barnNear=(x,z)=>W.barns.some(q=>Math.hypot(q.x-x,q.z-z)<13),grow=k=>{const tx=k%tn,tz=(k-tx)/tn,R=rng(SEED+31+k*7919),a=[],X0=tx*TC-HALF,Z0=tz*TC-HALF,bn=W.barns.some(q=>Math.hypot(q.x-X0-32,q.z-Z0-32)<64),put=(x,y,z,s,r,t,c)=>{if(t<3&&BARE.some(q=>Math.abs(q[0]-x)<.6&&Math.abs(q[1]-z)<.6))return;a.push(x,y,z,s,r,t,c)};
+  {const BARE=[[-3880.7,1542.9],[-3873,1516.9],[-3864.4,1500.9],[-3822.1,1451.5],[-3812.6,1430.9],[-3799.6,1404.5]];const TC=64,tn=SIZE/TC,GR=TC/12,tiles=new Array(tn*tn),none=new Float32Array(0),lot=new Map();
+   // a tree planted for one road or garden can land on another road: those are pulled up. Car parks count as road here too, so the roads themselves are measured
+   {const near=W.lotTrees.filter(t=>roadDist(t[0],t[1])<4.6),out=new Set;for(const e of W.edges){if(e.up)continue;const w=halfW(e.asph)+.6;for(const q of e.pts)for(const t of near)if(Math.abs(q[0]-t[0])<w&&Math.abs(q[1]-t[1])<w&&Math.hypot(q[0]-t[0],q[1]-t[1])<w)out.add(t)}W.pulled=out.size;W.lotTrees=W.lotTrees.filter(t=>!out.has(t))}
+   for(const t of W.lotTrees){const k=Math.floor((t[1]+HALF)/TC)*tn+Math.floor((t[0]+HALF)/TC);(lot.get(k)||lot.set(k,[]).get(k)).push(t)}
+   const barnNear=(x,z)=>W.barns.some(q=>Math.hypot(q.x-x,q.z-z)<13),grow=k=>{const tx=k%tn,tz=(k-tx)/tn,R=rng(SEED+31+k*7919),a=[],X0=tx*TC-HALF,Z0=tz*TC-HALF,bn=W.barns.some(q=>Math.hypot(q.x-X0-32,q.z-Z0-32)<64),put=(x,y,z,s,r,t,c)=>{if(nearDeck(x,z,3.2)||t<3&&tame(x,z,c)||t<3&&BARE.some(q=>Math.abs(q[0]-x)<.6&&Math.abs(q[1]-z)<.6))return;a.push(x,y,z,s,r,t,c)};
      if(tx>0&&tz>0&&tx<tn-1&&tz<tn-1){for(let j=0;j<12;j++)for(let i=0;i<12;i++){const x=X0+(i+.1+R()*.8)*GR,z=Z0+(j+.1+R()*.8)*GR,p=R(),b=R(),q=ix(Math.round((x+HALF)/CELL),Math.round((z+HALF)/CELL)),f=W.norm[q*4+2]/255;
         if(p>f*.8+.012||W.roadD[q]<halfW(W.roadA[q])+2.4||inSite(x,z,3))continue;const h=H[q];if(h<1.2||h>172||Math.hypot(W.norm[q*4]-127,W.norm[q*4+1]-127)>78||occ[q]||bn&&barnNear(x,z))continue;
         const con=n3(x/190,z/190)+(h-55)/90,t=con+(b-.5)*.5>0?0:(b*7%1<.3?2:1);put(x,heightBase(x,z)-.15,z,(.72+b*.6)*(t===0?1.05:1),R()*6.28,t,R())}
@@ -180,7 +187,7 @@ export async function generate(progress){
    W.trees={TC,tn,tile:k=>tiles[k]||(tiles[k]=grow(k)),grown:k=>!!tiles[k]}}
   // --- boulders
   for(let q=0;q<46000;q++){const x=(R()*2-1)*HALF*.95,z=(R()*2-1)*HALF*.95,h=heightBase(x,z),d=roadDist(x,z),k=ix(Math.round((x+HALF)/CELL),Math.round((z+HALF)/CELL)),sl=Math.hypot(W.norm[k*4]-127,W.norm[k*4+1]-127)/127;
-    if(occ[k]||inSite(x,z,3)||d<halfW(W.roadA[k])+2.2||h<-1.5||R()>.12+sl*1.6+(h<3?.5:0))continue;const s=.35+R()**3*2.2;if(d<halfW(W.roadA[k])+2.2+s)continue;W.rocks.push({x,z,y:h-.2*s,s,r:R()*6.28,c:R()})}
+    if(occ[k]||nearDeck(x,z,3.5)||inSite(x,z,3)||d<halfW(W.roadA[k])+2.2||h<-1.5||R()>.12+sl*1.6+(h<3?.5:0))continue;const s=.35+R()**3*2.2;if(d<halfW(W.roadA[k])+2.2+s)continue;W.rocks.push({x,z,y:h-.2*s,s,r:R()*6.28,c:R()})}
   {const T=W.trees,key=o=>Math.floor((o.z+HALF)/T.TC)*T.tn+Math.floor((o.x+HALF)/T.TC);W.rockAt=new Map;W.rocks.forEach(o=>{const k=key(o);(W.rockAt.get(k)||W.rockAt.set(k,[]).get(k)).push(o)})}
   // --- reflector posts on the outside of corners
   for(const e of W.edges)for(let i=5;i<e.pts.length-5;i+=e.asph?10:5){const a=e.pts[i-3],b=e.pts[i],c=e.pts[i+3],k=(b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]);if(!e.asph&&Math.abs(k)<14)continue;const dx=c[0]-a[0],dz=c[1]-a[1],l=Math.hypot(dx,dz),o=(halfW(e.asph)+1)*Math.sign(k||1),x=b[0]+dz/l*o,z=b[1]-dx/l*o;if(e.asph===2||e.tg||e.st||roadDist(x,z)<halfW(roadKind(x,z))+.4)continue;W.posts.push({x,z,y:heightBase(x,z)})}
@@ -193,6 +200,7 @@ export async function generate(progress){
     if(e.tg)for(const sd of[1,-1]){let run=null;for(let i=2;i<P.length-2;i+=2){const p=P[i],a=P[i-2],b=P[i+2],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=(b[1]-a[1])/l*sd,nz=-(b[0]-a[0])/l*sd,o=hw+1.25,x=p[0]+nx*o,z=p[1]+nz*o,up=heightBase(p[0]+nx*(hw+6.5),p[1]+nz*(hw+6.5))-p[2],ok=up>1.9&&roadDist(x,z)>hw+.7,q={x,z,y:p[2],t:clamp(up*.55,.7,2.3)};if(ok&&run){const d=Math.hypot(x-run.x,z-run.z);if(d>1&&d<14)W.walls.push({x:run.x,z:run.z,y:run.y,t:run.t,nx:x,nz:z,ny:q.y,nt:q.t,ox:nx,oz:nz})}run=ok?q:null}}
     for(let i=6,next=0;i<P.length-6;i++){const a=P[i-4],p=P[i],b=P[i+4],u=Math.atan2(p[0]-a[0],p[1]-a[1]),v=Math.atan2(b[0]-p[0],b[1]-p[1]);let k=v-u;if(k>Math.PI)k-=2*Math.PI;if(k<-Math.PI)k+=2*Math.PI;const rad=12/Math.max(Math.abs(k),1e-4);if(rad>(e.tg?30:34)||i<next)continue;next=i+3;const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,sg=k>0?-1:1,nx=(b[1]-a[1])/l*sg,nz=-(b[0]-a[0])/l*sg,o=hw+(rad<18?2.2:1.8),x=p[0]+nx*o,z=p[1]+nz*o;if(roadDist(x,z)<hw+1.2)continue;W.chev.push({x,z,y:Math.max(heightBase(x,z),p[2]-.6),yaw:Math.atan2(-nx,-nz),d:k>0?-1:1});
       if(rad<17&&e.tg&&!W.mirrors.some(m=>Math.hypot(m.x-x,m.z-z)<45)){const X=p[0]+nx*(hw+3),Z=p[1]+nz*(hw+3);W.mirrors.push({x:X,z:Z,y:Math.max(heightBase(X,Z),p[2]-.6),yaw:Math.atan2(-nx,-nz)})}}}
+  layGuardRails();
   // --- exit signs, 80 m before each junction in both directions
   {const ex=W.nodes.filter(n=>n.ring&&n.e.some(i=>W.edges[i].asph!==2)).sort((a,b)=>Math.atan2(a.x,-a.z)-Math.atan2(b.x,-b.z));ex.forEach((n,i)=>{n.exit=i+1;const v=V.filter(v=>Math.hypot(v.x-n.x,v.z-n.z)<Math.hypot(v.x,v.z)+4000).reduce((a,b)=>dist(a,n)<dist(b,n)?a:b);n.to=v.name;for(const id of n.e){const e=W.edges[id];if(e.asph!==2||e.len<150)continue;const P=e.a===W.nodes.indexOf(n)?e.pts:e.pts.slice().reverse(),p=P[27],q=P[24],dx=q[0]-p[0],dz=q[1]-p[1],l=Math.hypot(dx,dz);
       // on the driver's right, facing them
@@ -225,6 +233,7 @@ export async function generate(progress){
     placeLines();
     {const L=W.edges.filter(e=>e.site).flatMap(e=>e.pts);W.props=W.props.filter(o=>!L.some(p=>Math.hypot(p[0]-o.x,p[1]-o.z)<o.r+2.1))}
     t.cps=[.06,.32,.56,.82].map(a=>t.to(...ov(a)));t.name='Ostermoor Speedway'}
+  for(const e of W.upper){const id=W.edges.length;W.edges.push(e);W.nodes[e.a].e.push(id);W.nodes[e.b].e.push(id)}RG=null;
   W.km=Math.round(W.edges.reduce((a,e)=>a+e.len,0)/1000);
   // --- collision hash
   await step(.93,'Placing obstacles');
@@ -244,11 +253,13 @@ function buildHash(){hash=new Map();const add=(x,z,o)=>{const k=hk(x,z);let a=ha
   W.poles.forEach((o,k)=>o.tall?add(o.x,o.z,{x:o.x,z:o.z,r:.3,y0:o.y-1,y1:o.y+14}):add(o.x,o.z,{x:o.x,z:o.z,r:.14,y0:o.y-1,y1:o.y+7,brk:13,loss:3.2,kind:'pole',k}));
   W.posts.forEach((o,k)=>add(o.x,o.z,{x:o.x,z:o.z,r:.07,y0:o.y-1,y1:o.y+.85,brk:1.5,loss:.12,kind:'post',k}));
   W.tprops.forEach((o,k)=>add(o.x,o.z,{x:o.x,z:o.z,r:o.r,y0:o.y-1,y1:o.y+o.h,brk:.9,loss:o.m,kind:'tprop',k,t:o.k}));
-  const TF={picket:[2.4,.35,1.05],plank:[3.2,.6,1.7],rail:[3,.5,1.15],hedge:[2,1.1,1.35],wall:[0,0,.8]},tf=W.tfences.map((f,k)=>{const[b,l,h]=TF[f.s],o={x:(f.x+f.nx)/2,z:(f.z+f.nz)/2,yaw:Math.atan2(f.nx-f.x,f.nz-f.z),hx:f.s==='hedge'?.3:f.s==='wall'?.16:.06,hz:Math.hypot(f.nx-f.x,f.nz-f.z)/2,y0:Math.min(f.y,f.ny)-1,y1:Math.max(f.y,f.ny)+h,kind:'tfence',k,t:f.s};if(b){o.brk=b;o.loss=l}else o.rail=1;return o});
+  // things on the city pavements: knocked flying, like the bins in the villages
+  (W.sprops||[]).forEach((o,k)=>add(o.x,o.z,{x:o.x,z:o.z,r:o.r,y0:o.y-1,y1:o.y+o.h,brk:o.brk,loss:o.m,kind:'sprop',k,t:o.k}));
+  const TF={picket:[2.4,.35,1.05],plank:[3.2,.6,1.7],rail:[3,.5,1.15],hedge:[2,1.1,1.35],wall:[0,0,.8],wire:[2,.25,1.1]},tf=W.tfences.map((f,k)=>{const[b,l,h]=TF[f.s],o={x:(f.x+f.nx)/2,z:(f.z+f.nz)/2,yaw:Math.atan2(f.nx-f.x,f.nz-f.z),hx:f.s==='hedge'?.3:f.s==='wall'?.16:.06,hz:Math.hypot(f.nx-f.x,f.nz-f.z)/2,y0:Math.min(f.y,f.ny)-1,y1:Math.max(f.y,f.ny)+h,kind:'tfence',k,t:f.s};if(b){o.brk=b;o.loss=l}else o.rail=1;return o});
   const fb=W.fences.map((f,k)=>({x:(f.x+f.nx)/2,z:(f.z+f.nz)/2,yaw:Math.atan2(f.nx-f.x,f.nz-f.z),hx:.07,hz:Math.hypot(f.nx-f.x,f.nz-f.z)/2,y0:Math.min(f.y,f.ny)-1,y1:Math.max(f.y,f.ny)+1.1,brk:3,loss:.5,kind:'fence',k}));
   W.signs.forEach(o=>{for(const s of[1,-1]){const x=o.x+Math.cos(o.yaw)*1.15*s,z=o.z-Math.sin(o.yaw)*1.15*s;add(x,z,{x,z,r:.09,y0:o.y-1,y1:o.y+3})}});
   const rb=[...W.rails,...W.walls.map(w=>({x:w.x+w.ox*.25,z:w.z+w.oz*.25,nx:w.nx+w.ox*.25,nz:w.nz+w.oz*.25,y:w.y,ny:w.ny,wall:1}))].map(f=>({x:(f.x+f.nx)/2,z:(f.z+f.nz)/2,yaw:Math.atan2(f.nx-f.x,f.nz-f.z),hx:.09,hz:Math.hypot(f.nx-f.x,f.nz-f.z)/2+.05,y0:Math.min(f.y,f.ny)-1,y1:Math.max(f.y,f.ny)+.95,rail:1}));
-  for(const b of[...W.boxes,...fb,...tf,...rb]){const r=Math.hypot(b.hx,b.hz),s=new Set();b.box=1;for(let x=b.x-r;x<=b.x+r+HC;x+=HC)for(let z=b.z-r;z<=b.z+r+HC;z+=HC)s.add(hk(Math.min(x,b.x+r),Math.min(z,b.z+r)));for(const k of s){let a=hash.get(k);if(!a)hash.set(k,a=[]);a.push(b)}}}
+  for(const b of[...W.boxes,...fb,...tf,...rb,...deckRails(heightBase),...cityPiers()]){const r=Math.hypot(b.hx,b.hz),s=new Set();b.box=1;for(let x=b.x-r;x<=b.x+r+HC;x+=HC)for(let z=b.z-r;z<=b.z+r+HC;z+=HC)s.add(hk(Math.min(x,b.x+r),Math.min(z,b.z+r)));for(const k of s){let a=hash.get(k);if(!a)hash.set(k,a=[]);a.push(b)}}}
 const _s=new Set();
 // how far along a line you get before a building or wall is in the way, 0 to 1
 const _cl=[];export function clearTo(ax,ay,az,bx,by,bz,m=.3){let best=1;const dx=bx-ax,dz=bz-az;obstaclesNear((ax+bx)/2,(az+bz)/2,Math.hypot(dx,dz)/2+1,_cl);for(const o of _cl){if(!o.box||o.gone||o.brk)continue;const c=Math.cos(o.yaw),s=Math.sin(o.yaw),px=(ax-o.x)*c-(az-o.z)*s,pz=(ax-o.x)*s+(az-o.z)*c,vx=dx*c-dz*s,vz=dx*s+dz*c;let t0=-1e9,t1=1e9;for(const[p,v,h]of[[px,vx,o.hx+m],[pz,vz,o.hz+m]]){if(Math.abs(v)<1e-6){if(Math.abs(p)>h)t0=1e9;continue}const a=(-h-p)/v,b=(h-p)/v;t0=Math.max(t0,Math.min(a,b));t1=Math.min(t1,Math.max(a,b))}if(t0<=0||t0>=best||t0>t1)continue;const y=ay+(by-ay)*t0;if(y>o.y0&&y<o.y1+m)best=t0}return best}
@@ -256,9 +267,10 @@ export function obstaclesNear(x,z,r,out){out.length=0;_s.clear();for(let a=x-r;;
 
 // ---------------------------------------------------------------- road queries and routing
 let RG=null;const RC=64,RN=Math.ceil(SIZE/RC);
-export function nearestRoad(x,z){if(!RG){RG=new Map;W.edges.forEach((e,id)=>e.pts.forEach((p,i)=>{const k=Math.floor((p[1]+HALF)/RC)*RN+Math.floor((p[0]+HALF)/RC);(RG.get(k)||RG.set(k,[]).get(k)).push(id,i)}))}
-  let b={d:1e9};const X=clamp(Math.floor((x+HALF)/RC),0,RN-1),Z=clamp(Math.floor((z+HALF)/RC),0,RN-1);
-  for(let r=0;r<RN;r++){if(b.d<(r-1)*RC)break;for(let j=Z-r;j<=Z+r;j++){if(j<0||j>=RN)continue;const st=Math.abs(j-Z)===r?1:2*r||1;for(let i=X-r;i<=X+r;i+=st){if(i<0||i>=RN)continue;const c=RG.get(j*RN+i);if(c)for(let q=0;q<c.length;q+=2){const p=W.edges[c[q]].pts[c[q+1]],d=Math.hypot(p[0]-x,p[1]-z);if(d<b.d)b={d,e:c[q],i:c[q+1],x:p[0],z:p[1]}}}}}
+export function nearestRoad(x,z,y){if(!RG){RG=new Map;W.edges.forEach((e,id)=>e.pts.forEach((p,i)=>{const k=Math.floor((p[1]+HALF)/RC)*RN+Math.floor((p[0]+HALF)/RC);(RG.get(k)||RG.set(k,[]).get(k)).push(id,i)}))}
+  // from the deck the road up there, from the street the street; and when nobody says how high, the street by preference
+  const on=!!deckAt(x,z,y);let b={d:1e9};const X=clamp(Math.floor((x+HALF)/RC),0,RN-1),Z=clamp(Math.floor((z+HALF)/RC),0,RN-1);
+  for(let r=0;r<RN;r++){if(b.d<(r-1)*RC)break;for(let j=Z-r;j<=Z+r;j++){if(j<0||j>=RN)continue;const st=Math.abs(j-Z)===r?1:2*r||1;for(let i=X-r;i<=X+r;i+=st){if(i<0||i>=RN)continue;const c=RG.get(j*RN+i);if(c)for(let q=0;q<c.length;q+=2){const E=W.edges[c[q]],p=E.pts[c[q+1]],d=Math.hypot(p[0]-x,p[1]-z)+(E.up?y===undefined?7:Math.abs(p[2]-y)>3.5?60:0:on?60:0);if(d<b.d)b={d,e:c[q],i:c[q+1],x:p[0],z:p[1],h:p[2]}}}}}
   const p=W.edges[b.e].pts,a=p[Math.min(b.i,p.length-2)],c=p[Math.min(b.i+1,p.length-1)];b.yaw=Math.atan2(c[0]-a[0],c[1]-a[1]);return b}
 function leg(A,B,avoidDir){ // A,B: {e,i}; returns points from A to B along the graph
   const E=W.edges;let best=null;
@@ -276,13 +288,19 @@ function leg(A,B,avoidDir){ // A,B: {e,i}; returns points from A to B along the 
   return{pts:out,dir};
 }
 export function buildRoute(cps,loop){ // cps: [[x,z],...]
-  const S=cps.map(c=>nearestRoad(c[0],c[1]));if(loop)S.push(S[0]);let pts=[],idx=[0],dir=0;
-  for(let i=0;i<S.length-1;i++){const l=leg(S[i],S[i+1],dir);if(!l||l.pts.length<2)return null;dir=l.dir;if(pts.length)l.pts.shift();for(const p of l.pts)pts.push([p[0],p[1]]);idx.push(pts.length-1)}
+  const S=cps.map(c=>nearestRoad(c[0],c[1],c.length>2?c[2]+.5:undefined));if(loop)S.push(S[0]);let pts=[],idx=[0],dir=0;
+  for(let i=0;i<S.length-1;i++){const l=leg(S[i],S[i+1],dir);if(!l||l.pts.length<2)return null;dir=l.dir;if(pts.length)l.pts.shift();for(const p of l.pts)pts.push([p[0],p[1],p[2]]);idx.push(pts.length-1)}
   return finishRoute(pts,idx,loop)}
+// the way from a car [x,z,height,yaw] to a place, for finding your way: the road points, how far along each is, and every junction where you leave the straight
+export function navRoute(from,to){const A=nearestRoad(from[0],from[1],from[2]),B=nearestRoad(to[0],to[1]);const l=leg(A,B,Math.cos(A.yaw-from[3])<0?-1:1);if(!l||l.pts.length<2)return null;const P=l.pts,s=[0];for(let i=1;i<P.length;i++)s.push(s[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));
+  const key=p=>Math.round(p[0]*4)+','+Math.round(p[1]*4);if(!navRoute.J){const J=navRoute.J=new Map;for(const e of W.edges)for(const p of[e.pts[0],e.pts.at(-1)])J.set(key(p),(J.get(key(p))||0)+1)}
+  const look=(i,d)=>{let k=i;while(k>0&&k<P.length-1&&Math.abs(s[k]-s[i])<Math.abs(d))k+=Math.sign(d);return P[k]},turns=[];
+  for(let i=3;i<P.length-3;i++){if(!(navRoute.J.get(key(P[i]))>2))continue;const a=look(i,-16),b=look(i,16),u=Math.atan2(P[i][0]-a[0],P[i][1]-a[1]),v=Math.atan2(b[0]-P[i][0],b[1]-P[i][1]);let t=((v-u)*180/Math.PI+540)%360-180;if(Math.abs(t)<28)continue;const w=turns.at(-1);if(w&&s[i]-w.s<14)continue;turns.push({s:s[i],a:t,x:P[i][0],z:P[i][1]})}
+  return{pts:P,s,len:s.at(-1),turns}}
 // smooth a raw list of road points and work out distances, bends and corner notes
 export function finishRoute(pts,idx,loop){
   // soften junction corners
-  for(let q=0;q<5;q++){const o=pts.map(p=>p.slice());for(let i=1;i<pts.length-1;i++)for(const m of[0,1])pts[i][m]=o[i][m]*.5+(o[i-1][m]+o[i+1][m])*.25}
+  for(let q=0;q<5;q++){const o=pts.map(p=>p.slice());for(let i=1;i<pts.length-1;i++)for(let m=0;m<o[i].length;m++)pts[i][m]=o[i][m]*.5+(o[i-1][m]+o[i+1][m])*.25}
   const n=pts.length,s=[0],k=new Float32Array(n);for(let i=1;i<n;i++)s.push(s[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
   for(let i=3;i<n-3;i++){const a=Math.atan2(pts[i][0]-pts[i-3][0],pts[i][1]-pts[i-3][1]),b=Math.atan2(pts[i+3][0]-pts[i][0],pts[i+3][1]-pts[i][1]);let d=b-a;if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;k[i]=d/((s[i+3]-s[i-3])/2)}
   // corner notes

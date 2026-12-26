@@ -2,6 +2,7 @@
 import {W,heightBase,roadDist,roadKind,halfW,N,CELL,HALF,HW_ASPH} from './world.js';
 import {pave,civ,frame} from './towns.js';
 import {clamp,lerp,rng,sstep} from './util.js';
+import {cityGround,cityThings} from './citybuild.js';
 const H=Math.hypot;
 export const CU=[-300,-200,-100,0,100,200,300],CV=[-240,-160,-80,0,80,160,240];
 // a site as a frame that pave() and the others understand
@@ -18,9 +19,7 @@ const level=(o,edge)=>cells(o,edge,(k,u,v,x,z)=>{const g=W.roadD[k]-halfW(W.road
 export const spline=(P,n=9)=>{const o=[],m=P.length;for(let i=0;i<m;i++){const a=P[(i+m-1)%m],b=P[i],c=P[(i+1)%m],d=P[(i+2)%m];for(let q=0;q<n;q++){const t=q/n;o.push([0,1].map(k=>b[k]+.5*t*(c[k]-a[k]+t*(2*a[k]-5*b[k]+4*c[k]-d[k]+t*(3*(b[k]-c[k])+d[k]-a[k])))))}}o.push(o[0].slice());return o};
 // ---------------------------------------------------------------- ground, before the towns are laid out
 export function placeGround(){
-  const c=W.city,a=W.air,d=W.drift;level(c,60);level(a,40);level(d,30);
-  // city blocks run right up to the kerb, so the road's own edge line falls on the join
-  const F=fr(c);for(let i=0;i<6;i++)for(let j=0;j<6;j++){if(i===0&&j===0||i===5&&j===5||(i===2||i===3)&&(j===2||j===3))continue;pave(F,CU[i]+HW_ASPH,CU[i+1]-HW_ASPH,CV[j]+HW_ASPH,CV[j+1]-HW_ASPH,1)}
+  const c=W.city,a=W.air,d=W.drift;cityGround();level(a,40);level(d,30);
   // airfield: runway, taxiway, four links, apron, and the road in from both gates
   a.rw={u0:-560,u1:560,v:-30,w:15};const links=[-545,-180,180,545];a.links=links;
   lay(a,(u,v)=>Math.min(rect(u,v,-560,560,-45,-15),rect(u,v,-552.5,552.5,42.5,57.5),...links.map(q=>rect(u,v,q-7.5,q+7.5,-20,50)),rect(u,v,-270,270,54,126),rect(u,v,-333.6,-326.4,50,194),rect(u,v,426.4,433.6,50,194),rect(u,v,-330,430,166.4,173.6),rect(u,v,-60,120,150,170)));
@@ -31,29 +30,9 @@ export function placeGround(){
 }
 // ---------------------------------------------------------------- buildings and everything solid
 export function placeThings(){
-  const R=rng(60601),c=W.city,a=W.air,d=W.drift;c.blocks=[];c.b2=[];c.slabs=[];c.quads=[];const Y=heightBase;
+  const R=rng(60601),c=W.city,a=W.air,d=W.drift;const Y=heightBase;
   const lamp=(o,u,v,yaw)=>{const[x,z]=o.to(u,v);W.poles.push({x,z,y:Y(x,z),yaw:o.yaw+yaw,lamp:1})},tree=(o,u,v,s,t=1)=>W.lotTrees.push([...o.to(u,v),s,t]);
-  // one building: u, v is its middle, f which way it faces (0 is +v)
-  const put=(u,v,hx,hz,fl,kind,f,o={})=>{const h=fl*3.2+(kind==='tower'?1.6:.9),turn=f===Math.PI/2||f===-Math.PI/2;box(c,u,v,turn?hz:hx,turn?hx:hz,h);c.b2.push({u,v,hx,hz,fl,h,kind,f,r:R(),q:R(),s:R(),...o})};
-  let shopN=0;
-  for(let i=0;i<6;i++)for(let j=0;j<6;j++){if(i===0&&j===0||i===5&&j===5)continue;const u0=CU[i]+HW_ASPH,u1=CU[i+1]-HW_ASPH,v0=CV[j]+HW_ASPH,v1=CV[j+1]-HW_ASPH,um=(u0+u1)/2,vm=(v0+v1)/2,far=H(um/300,vm/240),park=(i===2||i===3)&&(j===2||j===3);if(park)continue;
-    c.slabs.push([u0+.42,u1-.42,v0+.42,v1-.42]);const r=R(),core=(i>=1&&i<=4)&&(j>=1&&j<=4);
-    // lamps, trees and bins along the kerb
-    for(let q=0;q<4;q++){const u=lerp(u0+12,u1-12,q/3);lamp(c,u,v0+1.2,Math.PI);lamp(c,u,v1-1.2,0)}for(const v of[v0+20,v1-20]){lamp(c,u0+1.2,v,-Math.PI/2);lamp(c,u1-1.2,v,Math.PI/2)}
-    if(core)for(let q=0;q<4;q++)for(const[v]of[[v0+1.7],[v1-1.7]])if(R()<.6)tree(c,lerp(u0+18,u1-18,q/3)+4,v,.5+R()*.2,2);
-    if(i===4&&j===4||i===1&&j===0){ // open car park, a good place to practise
-      c.quads.push(['lot',u0+4,u1-4,v0+4,v1-4]);for(const v of[v0+9,vm-3,vm+3,v1-9])for(let u=u0+8;u<u1-8;u+=2.75)if(R()<.4)civ(...c.to(u+1.37,v),c.yaw+(R()<.5?0:Math.PI)+(R()-.5)*.05,Math.floor(R()*6),R());continue}
-    if(i===5&&j<3||j===5&&i<2||i===0&&j===5){ // sheds and workshops on the edge
-      put(u0+22,vm,24,16,2+(R()<.4),'ware',Math.PI/2);put(u1-20,vm-15,13,14,2,'ware',-Math.PI/2);put(u1-20,vm+15,13,14,2,'ware',-Math.PI/2);for(let q=0;q<3;q++)civ(...c.to(um+(R()-.5)*3,v0+14+q*18),c.yaw,3+Math.floor(R()*3),R());continue}
-    if(core&&(far<.62||r<.35)){ // towers, set back on a forecourt
-      const n=R()<.5?2:3,w=(u1-u0-10)/n;for(let q=0;q<n;q++)for(const s of[-1,1]){if(R()<.14){c.quads.push(['court',u0+5+w*q+2,u0+5+w*(q+1)-2,s<0?v0+4:vm+3,s<0?vm-3:v1-4]);for(let k=0;k<3;k++)tree(c,u0+5+w*(q+.25+k*.25),s<0?v0+18:v1-18,.7,1);continue}const fl=6+Math.floor(R()*R()*16),hx=w/2-2.2,hz=11+R()*2.4;put(u0+5+w*(q+.5),s<0?v0+4.6+hz:v1-4.6-hz,hx,hz,fl,'tower',s<0?Math.PI:0)}continue}
-    // flats over shops, shoulder to shoulder, with a yard behind
-    const n=4,w=(u1-u0-8)/n;for(let q=0;q<n;q++)for(const s of[-1,1]){const fl=2+Math.floor(R()*(core?4:3)),hz=8.5+R()*1.5;put(u0+4+w*(q+.5),s<0?v0+3.2+hz:v1-3.2-hz,w/2-.02,hz,fl,'flat',s<0?Math.PI:0,{shop:core||R()<.4?shopN++%8:-1})}
-    for(let q=0;q<4;q++)if(R()<.7)civ(...c.to(u0+12+q*21,vm+(R()-.5)*4),c.yaw+Math.PI/2,Math.floor(R()*6),R())}
-  // cars at the kerb
-  for(let i=0;i<6;i++)for(let j=1;j<6;j++)for(const s of[1,-1])for(let u=CU[i]+16;u<CU[i+1]-16;u+=6.4){if((i===2||i===3)&&j===3||R()>.24)continue;civ(...c.to(u,CV[j]+s*4.75),c.yaw+s*Math.PI/2+(R()-.5)*.05,[0,1,2,0,1,5,3][Math.floor(R()*7)],R())}
-  // the park: paths, trees, a pond of paving with a clock tower, benches
-  {const Pk=[-96,96,-76,76];c.park=Pk;box(c,0,0,2.1,2.1,19);for(let q=0;q<90;q++){const u=lerp(Pk[0],Pk[1],R()),v=lerp(Pk[2],Pk[3],R());if(Math.abs(u)<6||Math.abs(v)<6||H(u,v)<24||Math.abs(Math.abs(u)*.79-Math.abs(v))<5)continue;tree(c,u,v,.7+R()*.55,R()<.25?2:1)}for(let q=0;q<8;q++){const t=q/8*6.283+.39;W.decor.push({k:'bench',x:c.to(Math.cos(t)*15,Math.sin(t)*15)[0],z:c.to(Math.cos(t)*15,Math.sin(t)*15)[1],y:c.h,yaw:c.yaw-t-Math.PI/2,c:R()});lamp(c,Math.cos(t+.39)*19,Math.sin(t+.39)*19,-t)}}
+  cityThings();
   // ---- airfield
   a.b=[];const bd=(k,u,v,hx,hz,h,o={})=>{a.b.push({k,u,v,hx,hz,h,r:R(),...o})};
   // hangars you can drive into: three walls and a roof

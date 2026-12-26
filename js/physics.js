@@ -2,12 +2,13 @@
 import * as THREE from 'three';
 import {clamp,lerp,sstep} from './util.js';
 import {groundHeight,heightBase,normalAt,roadDist,roadKind,forestAt,obstaclesNear,halfW} from './world.js';
+import {deckAt,slabOver} from './deck.js';
 import {defaultTune} from './specs.js';
 const V=THREE.Vector3,G=9.81,SUB=5;export const DT=1/60;const h=DT/SUB;
 const t1=new V,t2=new V,t3=new V,n=new V,f=new V,l=new V,r=new V,vc=new V,F=new V,TQ=new V,up=new V,cp=new V,ql=new THREE.Quaternion,dq=new THREE.Quaternion;
 // grip, slip-ratio peak, slip-angle peak, grip kept when sliding, rolling drag, softness, ideal psi
 export const SURF={asphalt:[1.08,.12,.145,.86,.012,0,31],dirt:[.80,.22,.25,.95,.024,.45,22],grass:[.70,.25,.29,.94,.036,.65,18],forest:[.71,.25,.29,.94,.034,.75,19],sand:[.64,.30,.33,.96,.065,1,15],rock:[.78,.18,.21,.88,.03,.05,20]};
-export function surfaceAt(x,z,y,out){const d=roadDist(x,z),kd=roadKind(x,z),a=Math.min(kd,1),hw=halfW(kd),on=1-sstep(hw-.2,hw+.8,d);
+export function surfaceAt(x,z,y,out){const up=out.deck=!!deckAt(x,z,y);if(up){for(let i=0;i<7;i++)out[i]=SURF.asphalt[i];if(wx.wet){out[0]*=1-wx.wet*.24;out[1]*=1+.2*wx.wet;out[2]*=1+.15*wx.wet;out[5]=Math.min(1,out[5])}out.name='asphalt';out.on=1;out.asph=1;return out}const d=roadDist(x,z),kd=roadKind(x,z),a=Math.min(kd,1),hw=halfW(kd),on=1-sstep(hw-.2,hw+.8,d);
   let off=SURF.grass,name='grass';if(y<1.1){off=SURF.sand;name='sand'}else if(out.ny<.78){off=SURF.rock;name='rock'}else if(forestAt(x,z)>.45){off=SURF.forest;name='forest'}
   for(let i=0;i<7;i++)out[i]=lerp(off[i],lerp(SURF.dirt[i],SURF.asphalt[i],a),on);if(wx.wet){const w=wx.wet;out[0]*=1-w*lerp(.15,.24,on*a);out[1]*=1+.2*w;out[2]*=1+.15*w;out[5]=Math.min(1,out[5]+.22*w*(1-on*a))}out.name=on>.5?(a>.5?'asphalt':'dirt'):name;out.on=on;out.asph=on*a;return out}
 // session rules. wet: rain, 0 to 1. arc: 1 arcade handling, 0 simulation. AI and players share them.
@@ -29,7 +30,7 @@ export class Vehicle{
     const y0=s.sill-s.hcg,y1=s.roof-s.hcg,ym=.72*s.roof-s.hcg,F1=s.zF-this.zc,R1=s.zR-this.zc;
     this.hull=[];for(const sx of[1,-1]){this.hull.push([sx*s.W*.85,y0,F1*.96],[sx*s.W*.85,y0,R1*.96],[sx*s.W*.95,y0,0],[sx*s.rw,y1,s.at-this.zc],[sx*s.rw,y1,s.ct-this.zc],[sx*s.W*.9,ym,F1*.93],[sx*s.W*.9,ym,R1*.93])}
     this.hz=(s.zF-s.zR)/2;this.hc=(s.zF+s.zR)/2-this.zc;this.reset(0,0,0)}
-  reset(x,z,yaw){this.pos.set(x,groundHeight(x,z)+this.spec.hcg+.06,z);normalAt(x,z,n);ql.setFromUnitVectors(t1.set(0,1,0),n);this.q.setFromAxisAngle(t1.set(0,1,0),yaw).premultiply(ql);this.v.set(0,0,0);this.w.set(0,0,0);this.eng=100;this.gear=1;this.shiftT=0;this.boost=0;this.dry=0;this.rpm=1000;this.thr=0;this.wet=0;this.air=0;
+  reset(x,z,yaw,y){this.pos.set(x,groundHeight(x,z,y)+this.spec.hcg+.06,z);normalAt(x,z,n,y);ql.setFromUnitVectors(t1.set(0,1,0),n);this.q.setFromAxisAngle(t1.set(0,1,0),yaw).premultiply(ql);this.v.set(0,0,0);this.w.set(0,0,0);this.eng=100;this.gear=1;this.shiftT=0;this.boost=0;this.dry=0;this.rpm=1000;this.thr=0;this.wet=0;this.air=0;
     for(const w of this.wheels){w.u=w.du=w.om=w.sx=w.sy=0;w.last=null}}
   repair(){this.dmg={engine:0,body:0};for(const w of this.wheels){w.toe=0;w.flat=false}}
   get yaw(){t1.set(0,0,1).applyQuaternion(this.q);return Math.atan2(t1.x,t1.z)}
@@ -87,9 +88,9 @@ export class Vehicle{
       // hub position
       t1.set(w.lx,s.R-s.hcg+w.u,w.lz).applyQuaternion(this.q);cp.copy(this.pos).add(t1);w.c.copy(cp);
       const st=(w.front?this.st:0)+w.toe;w.st=st;t2.set(Math.sin(st),0,Math.cos(st)).applyQuaternion(this.q);
-      normalAt(cp.x,cp.z,n);
+      normalAt(cp.x,cp.z,n,cp.y);
       // the tyre envelopes bumps: take the highest of three samples along the tread
-      let gy=groundHeight(cp.x,cp.z);const e=.16,dy=R-Math.sqrt(R*R-e*e);gy=Math.max(gy,groundHeight(cp.x+t2.x*e,cp.z+t2.z*e)-dy,groundHeight(cp.x-t2.x*e,cp.z-t2.z*e)-dy);
+      let gy=groundHeight(cp.x,cp.z,cp.y);const e=.16,dy=R-Math.sqrt(R*R-e*e);gy=Math.max(gy,groundHeight(cp.x+t2.x*e,cp.z+t2.z*e,cp.y)-dy,groundHeight(cp.x-t2.x*e,cp.z-t2.z*e,cp.y)-dy);
       const pen=(gy-cp.y)*n.y+R;let Fz=0;
       r.copy(t1).addScaledVector(n,-(R-clamp(pen,0,.1)));vc.crossVectors(this.w,r).add(this.v);
       if(pen>0&&up.y>-.2){const kt=1e5+psi*4600,rate=-(vc.dot(n)+w.du*up.dot(n));Fz=kt*Math.min(pen,.09)+(pen>.09?(pen-.09)*7e5:0)+1300*rate;Fz=clamp(Fz,0,w.F0*7);
@@ -148,7 +149,10 @@ export class Vehicle{
       if(dv>8)for(const w of this.wheels)if(Math.hypot(w.lx-lp.x,w.lz-lp.z)<.9)w.toe=clamp(w.toe+(Math.random()-.5)*dv*.0028,-.06,.06)}}
   contacts(){
     // body against ground
-    for(const hp of this.hull){t1.set(hp[0],hp[1],hp[2]).applyQuaternion(this.q).add(this.pos);const g=heightBase(t1.x,t1.z);if(t1.y<g){normalAt(t1.x,t1.z,n);const p=t1.clone(),nn=n.clone(),dv=this.impulse(p,nn,.08,.42);this.pos.addScaledVector(nn,Math.min((g-p.y)*.25,.04));if(dv>1.2)this.hit(p,nn,dv*.7,'ground')}}
+    for(const hp of this.hull){t1.set(hp[0],hp[1],hp[2]).applyQuaternion(this.q).add(this.pos);const dk=deckAt(t1.x,t1.z,t1.y),g=dk?dk.h:heightBase(t1.x,t1.z);
+      // the underside of the viaduct, for whoever comes flying at it from below
+      if(!dk){const s=slabOver(t1.x,t1.z,t1.y);if(s!==null&&t1.y>s){const p=t1.clone(),nn=new V(0,-1,0),dv=this.impulse(p,nn,.1,.3);this.pos.y-=Math.min(p.y-s,.3);if(dv>1.2)this.hit(p,nn,dv,'wall');continue}}
+      if(t1.y<g){normalAt(t1.x,t1.z,n,t1.y);const p=t1.clone(),nn=n.clone(),dv=this.impulse(p,nn,.08,.42);this.pos.addScaledVector(nn,Math.min((g-p.y)*.25,.04));if(dv>1.2)this.hit(p,nn,dv*.7,'ground')}}
     if(!this.obs.length)return;
     f.set(0,0,1).applyQuaternion(this.q);const yaw=Math.atan2(f.x,f.z),c=Math.cos(yaw),s=Math.sin(yaw),sp=this.spec,y0=this.pos.y-sp.hcg+.2,y1=y0+sp.roof-.3;
     for(const o of this.obs){if(o.y0>y1||o.y1<y0||o.gone)continue;
@@ -165,7 +169,7 @@ export class Vehicle{
 }
 const _c=new V;function cross(a,d,m){return _c.crossVectors(a,d).multiplyScalar(m)}
 // wheel poses for a car whose body is driven by the network
-export function kinematic(v,dt){const s=v.spec,q=v.q;for(const w of v.wheels){t1.set(w.lx,s.R-s.hcg,w.lz).applyQuaternion(q).add(v.pos);const g=groundHeight(t1.x,t1.z),a=w.front?0:1;normalAt(t1.x,t1.z,n);w.u=clamp(g+s.R-t1.y,-s.trav[a],s.trav[a]);w.on=t1.y-s.R+w.u-g<.05;w.c.copy(t1);w.c.y+=w.u;w.st=w.front?v.st:0;w.gy=g;w.surf.ny=n.y;surfaceAt(t1.x,t1.z,g,w.surf);w.Fz=w.F0;
+export function kinematic(v,dt){const s=v.spec,q=v.q;for(const w of v.wheels){t1.set(w.lx,s.R-s.hcg,w.lz).applyQuaternion(q).add(v.pos);const g=groundHeight(t1.x,t1.z,t1.y),a=w.front?0:1;normalAt(t1.x,t1.z,n,t1.y);w.u=clamp(g+s.R-t1.y,-s.trav[a],s.trav[a]);w.on=t1.y-s.R+w.u-g<.05;w.c.copy(t1);w.c.y+=w.u;w.st=w.front?v.st:0;w.gy=g;w.surf.ny=n.y;surfaceAt(t1.x,t1.z,t1.y,w.surf);w.Fz=w.F0;
     t2.set(0,0,1).applyQuaternion(q);const f=t2.dot(v.v);t2.set(1,0,0).applyQuaternion(q);w.vy=t2.dot(v.v);w.vx=f;w.om=lerp(w.om,(w.front?f:f*(1+.35*v.thr*Math.exp(-Math.abs(f)/12))+v.thr*2)/s.R,.3);if(!w.front&&v.ctl.hand>.5)w.om=0;w.rot+=w.om*dt;w.slip=Math.hypot(w.om*s.R-f,w.vy);w.sl=w.slip/3;w.water=Math.max(0,-g)}}
 export function sat(A,B){ // two yawed rectangles; normal points from B toward A
   const ax=[[Math.cos(A.yaw),-Math.sin(A.yaw)],[Math.sin(A.yaw),Math.cos(A.yaw)]],bx=[[Math.cos(B.yaw),-Math.sin(B.yaw)],[Math.sin(B.yaw),Math.cos(B.yaw)]],dx=A.x-B.x,dz=A.z-B.z;let best={d:1e9};
