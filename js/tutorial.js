@@ -15,7 +15,7 @@ const TOP=13,HIGH=4700,climb=q=>q<.12?q*q/.2016:q<.8?(q-.06)/.84:1-(1-q)*(1-q)/.
 const smooth=(a,b,t)=>{const u=clamp((t-a)/(b-a),0,1);return u*u*u*(u*(u*6-15)+10)};
 const $=id=>document.getElementById(id),V3=THREE.Vector3,TAU=Math.PI*2,FPV=15.4,END=18,SLOW=.09,
   // the road of the lesson: along the highway from here, first right, up the lane, on to the dirt, round this hairpin, then on to the speedway
-  FROM=[.4273],HAIR=[-2985,159],LEAD=1070,SIDE=-1;
+  FROM=[.4273],HAIR=[-2985,159],LEAD=1331,SIDE=-1;
 const a=new V3,b=new V3,c=new V3,n=new V3,qa=new THREE.Quaternion,qb=new THREE.Quaternion,mx=new THREE.Matrix4;
 // the drone's line round the car: time, angle from straight behind, distance, height. One long sweep down that is already turning when it
 // gets there, once round, and in. Distance and height go by ratios, so it closes in evenly instead of dropping and then braking
@@ -35,7 +35,9 @@ export class Tutorial{
     const st=2.5,N=Math.floor(q.len/st),P=this.P={st,N,L:N*st,X:new Float32Array(N),Z:new Float32Array(N),Y:new Float32Array(N),V:new Float32Array(N),W:new Float32Array(N)},on=i=>{let d=1e9;for(let j=0;j<R.N;j++)d=Math.min(d,(R.X[j]-P.X[i])**2+(R.Z[j]-P.Z[i])**2);return d<81};
     for(let i=0,j=0;i<N;i++){const t=i*st;while(q.s[j+1]<t)j++;const u=(t-q.s[j])/(q.s[j+1]-q.s[j]);P.X[i]=lerp(q.pts[j][0],q.pts[j+1][0],u);P.Z[i]=lerp(q.pts[j][1],q.pts[j+1][1],u);P.V[i]=lerp(q.v[j],q.v[j+1],u)}
     for(let i=0;i<N;i++){const a=Math.max(0,i-1),b=Math.min(N-1,i+1);P.Y[i]=Math.atan2(P.X[b]-P.X[a],P.Z[b]-P.Z[a])}
-    let e=0;while(e<N&&on(e))e+=2;this.sExit=e*st;let d=e;while(d<N&&roadAsph(P.X[d],P.Z[d])>.5)d++;this.sDirt=d*st;
+    let e=0;while(e<N&&on(e))e+=2;this.sExit=e*st;
+    // the easy bends of the highway count for nothing in a race, but here the co-driver calls them: something real to hear a six for
+    const nl=this.nl=[];for(let i=20,b=null;i<e-20;i++){const k=wrapPi(P.Y[i+8]-P.Y[i-8])/(16*st),on=Math.abs(k)>1/330;if(on&&!b)nl.push(b={s:i*st,e:0,left:k>0,g:6,bend:1});if(b){b.e=i*st;if(!on)b=null}}nl.push(...q.notes);let d=e;while(d<N&&roadAsph(P.X[d],P.Z[d])>.5)d++;this.sDirt=d*st;
     for(let i=0;i<N;i++)P.W[i]=i<e?-4.4:i<d?-1.3:0;for(let z=0;z<3;z++){const o=P.W.slice();for(let i=0;i<N;i++){let a=0,c=0;for(let j=Math.max(0,i-6);j<=Math.min(N-1,i+6);j++){a+=o[j];c++}P.W[i]=a/c}}
     const s0=q.s[q.pts.reduce((m,p,i)=>Math.hypot(p[0]-HAIR[0],p[1]-HAIR[1])<Math.hypot(q.pts[m][0]-HAIR[0],q.pts[m][1]-HAIR[1])?i:m,0)];const h=this.hair=q.notes.reduce((m,n)=>Math.abs((n.s+n.e)/2-s0)<Math.abs((m.s+m.e)/2-s0)?n:m);this.pin=q.pts[Math.round((h.s+h.e)/6)];
     // the crash: the first bend after it with thick woods on the outside
@@ -48,7 +50,7 @@ export class Tutorial{
     const y=P.Y[bi],dx=p.x-P.X[bi],dz=p.z-P.Z[bi];this.i=bi;this.s=bi*P.st+dx*Math.sin(y)+dz*Math.cos(y);this.lat=dx*Math.cos(y)-dz*Math.sin(y);this.off=Math.hypot(dx,dz);this.yaw=y}
   ahead(s){return s-this.s}
   // ---------------------------------------------------------------- in
-  start(){const A=this.A,G=A.G;A.stopDemo();A.endRace(true);this.on=true;G.tut=this;this.dead=false;this.lay();this.leash=new Leash;this.told=false;this.called=new Set;this.waits=[];this.ch=0;this.line=null;this.src=null;this.t=0;this.shot='';this.stage='open';this.ctrl='auto';this.done=false;this.car=false;this.own=null;this.onClk=null;this.way=null;this.each=null;this.gf=0;this.ro=0;this.hitT=0;this.fast=0;this.askWas=null;this.traffic=false;this.crashed=false;this.state='';this.eat=false;this.u=null;this.mark=null;this.okay='';this.fade=0;this.route=this.route;this.fadeTo=1;this.fadeV=1/1.6;this.parked=[];this.fr=null;this.said=new Set;this.out1=this.near1=false;this.shutAsk=null;this.ts=1;this.slow=false;
+  start(){const A=this.A,G=A.G;A.stopDemo();A.endRace(true);this.on=true;G.tut=this;this.dead=false;this.lay();this.leash=new Leash;this.told=false;this.called=new Set;this.waits=[];this.ch=0;this.line=null;this.src=null;this.t=0;this.shot='';this.stage='open';this.ctrl='auto';this.done=false;this.car=false;this.own=null;this.onClk=null;this.way=null;this.each=null;this.gf=0;this.ro=0;this.hitT=0;this.fast=0;this.askWas=null;this.traffic=false;this.crashed=false;this.state='';this.eat=false;this.u=null;this.mark=null;this.okay='';this.fade=0;this.route=this.route;this.fadeTo=1;this.fadeV=1/1.6;this.parked=[];this.fr=null;this.said=new Set;this.out1=this.near1=false;this.shutAsk=null;this.ts=1;this.slow=false;this.spoke=-9;
     this.car0=A.me().key;this.preload();A.snd.start();A.setWorld('Morning',0,1);A.setCar('kestrel',0,0,0);const m=A.me();m.assist.auto=true;G.cam=0;A.radio.met=true;
     this.s=Math.max(10,this.sExit-LEAD);this.pt(this.s,this.lane(this.s),a);m.reset(a.x,a.z,a.yaw);this.go(25);this.where(true);
     // cars coming the other way only, and none near the drone
@@ -61,14 +63,16 @@ export class Tutorial{
     // the drone is now exactly where the driving camera is. Music on
     this.shot='';this.cine(false);this.stage='drive';this.ctrl='assist';if(!A.radio.on){A.radio.told=true;A.radio.toggle()}A.radio.tip(3);
     await this.sleep(.4);await this.say('w1');this.ask({key:['W','A','D'],pad:['RT','Left stick'],touch:[]},{key:'Drive and steer',pad:'Drive and steer',touch:'Gas and steering are under your thumbs'});await this.say('w2');this.ask();
-    this.cards([[1,4],[0,2]]);await this.explain('c1');this.slow=true;this.cards([[0,6]]);await this.explain('c2');this.slow=true;this.cards([[1,1]]);await this.explain('c3');this.cards();
+    this.cards([[1,4],[0,2]]);await this.explain('c1');
+    // he is on from that very moment: the bend ahead, long before it, and then what the number means
+    this.slow=true;{const n=this.nl.find(q=>q.bend&&q.s>this.s+20);if(n){this.cards([[n.left,6]]);this.call(n);await this.sleep(1.5)}else this.cards([[0,6]])}await this.explain('c2');this.slow=true;this.cards([[1,1]]);await this.explain('c3');this.cards();
     // off the highway: told in time to brake for it, whatever the speed
     const go=(k,t)=>this.ask({key:k==='b'?['S']:['A','D'],pad:[k==='b'?'LT':'Left stick'],touch:[]},{key:t,pad:t,touch:t});
-    await this.until(()=>this.ahead(this.sExit)<Math.max(150,sp()*4.6));this.far=()=>this.ahead(this.sExit);this.cards([[0,1]],'Turn off');await this.explain('x1');await this.until(brake(this.sExit,9));go('b','Brake');await this.until(()=>this.ahead(this.sExit)<16||sp()<9.5);go('t','Turn right');await this.until(near(this.sExit,-14));this.out1=true;this.ask();this.cards();this.live=true;
+    await this.until(()=>this.ahead(this.sExit)<Math.max(270,sp()*7.8));this.far=()=>this.ahead(this.sExit);this.cards([[0,1]],'Turn off');{const n=this.nl.find(q=>!q.bend&&q.e>this.sExit-40);if(n)this.call(n)}await this.until(()=>this.ahead(this.sExit)<Math.max(170,sp()*5));await this.explain('x1');await this.until(brake(this.sExit,9));go('b','Brake');await this.until(()=>this.ahead(this.sExit)<16||sp()<9.5);go('t','Turn right');await this.until(near(this.sExit,-14));this.out1=true;this.ask();this.cards();this.live=true;
     // on to the dirt, and the hairpin explained while the world waits
-    await this.until(()=>this.ahead(this.sDirt)<-40&&this.ahead(h.s)<Math.max(190,sp()*6.5));this.near1=true;this.live=false;this.far=()=>this.ahead(h.s);this.cards([[h.left,0]]);await this.explain('x2','b1','h1');
-    // the co-driver calls it there and then, while there is still road to use
-    this.slow=true;this.called.add(h);A.say([h.left?'l0':'r0']);await this.sleep(1.05);this.slow=false;
+    await this.until(()=>this.ahead(this.sDirt)<-40&&this.ahead(h.s)<Math.max(215,sp()*8));this.near1=true;this.live=false;this.far=()=>this.ahead(h.s);this.cards([[h.left,0]]);await this.explain('x2');
+    // the co-driver calls it at once, and then how to take it
+    this.slow=true;this.call(h);await this.sleep(1.3);await this.explain('b1','h1');
     // and now it is all the driver's
     await this.until(brake(h.s,8));this.ask({key:['S'],pad:['LT'],touch:[]},{key:'Brake',pad:'Brake',touch:'Brake'});if(sp()>8)this.say('b2');await this.until(()=>this.ahead(h.s)<20||sp()<6);
     let held=0;this.each=dt=>{if(this.u?.hand>.5&&sp()>3)held+=dt};await this.until(near(h.s,24));this.ask({key:[h.left?'A':'D','Space'],pad:['Left stick','A'],touch:[]},{key:'Turn, and pull the handbrake',pad:'Turn, and pull the handbrake',touch:'Turn, and pull the handbrake'});this.say('h0');await this.until(near(h.e,8));this.each=null;this.ask();this.cards();this.far=null;this.pin=null;
@@ -135,7 +139,13 @@ export class Tutorial{
   cards(l,name){const e=$('tutc');e.textContent='';e.classList.toggle('hide',!l);for(const[left,g]of l||[]){const d=document.createElement('div');d.className='card';d.innerHTML=this.A.noteSvg({left:!!left,g});d.append(document.createTextNode(name||(g?(left?'Left ':'Right ')+g:'Hairpin')));d.append(document.createElement('small'));e.append(d)}this.cardS=null}
   // the next corner, called and shown as it will be in a race
   // (a square turn at a junction is a one here: the word hairpin is kept for the corner the lesson is about)
-  notes(){const v=this.A.me().v.length(),gr=n=>n.g||n===this.hair||n.s>this.hair.s?n.g:1;let n=null;for(const q of this.route?.notes||[])if(q.e>this.s&&q.s-this.s<v*2.5+45){n=q;break}if(!n){if(this.cardS!==0){this.cards();this.cardS=0}this.far=null;return}if(this.cardS!==n.s){this.cards([[n.left,gr(n)]]);this.cardS=n.s}this.far=()=>n.s-this.s;if(!this.called.has(n)&&!this.line&&n.s-this.s>4){this.called.add(n);this.A.say([(n.left?'l':'r')+Math.min(6,gr(n))])}}
+  gr(n){return n===this.hair?0:Math.max(1,n.g)}
+  // one call: the corner, and the one it runs straight into
+  call(n){const out=[],w=q=>(q.left?'l':'r')+Math.min(6,this.gr(q));for(let i=this.nl.indexOf(n),c=0;c<3;c++){const q=this.nl[i+c];this.called.add(q);out.push(w(q));const x=this.nl[i+c+1];if(!x||x===this.hair||q===this.hair||this.called.has(x)||x.s-q.e>26||c===2)break;out.push('into')}this.spoke=this.t;this.A.say(out)}
+  notes(){const v=this.A.me().v.length(),gr=n=>this.gr(n);let n=null;
+    // called early: a good six seconds of road before the corner, and the next one as soon as there is a gap to say it in
+    if(!this.line&&!(this.t-this.spoke<1.7)){const q=this.nl.find(q=>!this.called.has(q)&&q!==this.hair&&q.s-this.s>12);if(q&&q.s-this.s<v*4.4+70)this.call(q)}
+    for(const q of this.route?.notes||[])if(q.e>this.s&&q.s-this.s<v*2.5+45){n=q;break}if(!n){if(this.cardS!==0){this.cards();this.cardS=0}this.far=null;return}if(this.cardS!==n.s){this.cards([[n.left,gr(n)]]);this.cardS=n.s}this.far=()=>n.s-this.s;}
   glow(id){for(const e of document.querySelectorAll('.tutg'))e.classList.remove('tutg');if(!id)return;const e=$(id);e.classList.add('tutg');e.scrollIntoView({block:'center'});this.A.menu.aim(id==='mstart'?e:e.querySelector('button'))}
   // which controls on the map panel can be used just now
   ok(e){return this.stage!=='map'||this.A.G.mode!=='map'||!!this.okay&&!!e.closest('#'+this.okay)&&(!this.only||e.dataset.v===this.only)}
