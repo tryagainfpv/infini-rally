@@ -1,0 +1,75 @@
+// Abel Corrigan's yard, a few hundred metres west of Hollow End: a barn, an open shed with his own car under a sheet, a cottage, and cars
+// he means to finish one day. layYard() places it, buildYard() draws it. It stands in what was an empty meadow, so nothing had to move.
+import {W,heightBase,roadDist,roadKind,halfW,N,CELL,HALF,KEEP} from './world.js';
+import {frame,levelGround,putProp,putDecor,putFence} from './towns.js';
+import {clamp,lerp,rng} from './util.js';
+const H=Math.hypot,Y=heightBase,AT=[-1191.7,-1059.8],YAW=-.184;
+// u: to the left of somebody standing in the yard and looking at the road, v: towards the road
+export const SHEET={u:1.2,v:-10.4,yaw:0},STOP={u:.6,v:4.2,yaw:Math.PI-.5},WRECK={key:'cuneo',u:-15.6,v:1.4,yaw:1.15};
+const BARN={u:-8.6,v:-12.2,hx:5.2,hz:6.2,h:4.7},HOUSE={u:14.5,v:-12.5,hx:5,hz:3.7},COVERS=[[-16.2,-6.2,.35,1.9,.86,[.42,.50,.42]],[12.6,1.2,-1.05,2.2,.92,[.66,.52,.26]],[16.6,5.8,-.8,2.05,.88,[.30,.40,.52]]];
+export function layYard(){
+  const L=frame(...AT,YAW),y=Y(L.x,L.z)+.15,Q=W.yard={...L,y,road:null};const near=(o,r=31)=>H(o.x-L.x,o.z-L.z)<r&&L.uv(o.x,o.z)[1]<24;
+  for(const k of['tprops','decor','props','boxes'])W[k]=W[k].filter(o=>!near(o,27));const gateway=o=>{const[u,v]=L.uv((o.x+o.nx)/2,(o.z+o.nz)/2);return Math.abs(u+.3)<4.6&&v>10&&v<36};W.tfences=W.tfences.filter(o=>!near(o,30)&&!gateway(o));W.fences=W.fences.filter(o=>!gateway(o));W.lotTrees=W.lotTrees.filter(t=>!near({x:t[0],z:t[1]},27));
+  levelGround(L,-20,21,-19,12,y,11);
+  // the way in, worn down to the dirt, and the ground in front of the barn and the shed
+  const D=[[0,33],[0,24],[.4,14],[.4,4],[-4,-2],[-8.6,-7]],pads=[[.5,2.5,6.6],[-7.5,-2.5,4.6],[1.4,-5.5,3.2],[-13.5,0,3.4],[8.5,-4.5,2.7]],seg=(u,v,a,b)=>{const p=b[0]-a[0],q=b[1]-a[1],t=clamp(((u-a[0])*p+(v-a[1])*q)/(p*p+q*q),0,1);return H(u-a[0]-p*t,v-a[1]-q*t)};
+  const e0=L.to(0,34),ys=Y(...e0);for(let j=Math.floor((L.z-42+HALF)/CELL);j<=Math.ceil((L.z+42+HALF)/CELL);j++)for(let i=Math.floor((L.x-42+HALF)/CELL);i<=Math.ceil((L.x+42+HALF)/CELL);i++){const x=i*CELL-HALF,z=j*CELL-HALF,[u,v]=L.uv(x,z),k=j*N+i,g=W.roadD[k]-halfW(W.roadA[k]);if(v<-19||v>35||Math.abs(u)>22)continue;let d=1e9;for(let q=0;q<D.length-1;q++)d=Math.min(d,seg(u,v,D[q],D[q+1])-1.75);
+    if(v>11&&d<6&&g>KEEP[0]){const t=clamp((v-12)/20,0,1),h=lerp(y,ys,t*t*(3-2*t)),w=1-clamp(d/6,0,1);W.H[k]=lerp(W.H[k],h,w*w*(3-2*w)*Math.min(1,(g-KEEP[0])/4))}for(const[a,b,r]of pads)d=Math.min(d,H(u-a,v-b)-r+Math.sin(u*1.7+v)*.35);for(const[a,b,p,q]of[[BARN.u,BARN.v,BARN.hx,BARN.hz],[SHEET.u,-10.6,2.8,3.8],[HOUSE.u,HOUSE.v,HOUSE.hx,HOUSE.hz]]){const x=Math.abs(u-a)-p,y=Math.abs(v-b)-q;d=Math.min(d,Math.max(x,y))}if(d<3&&d<g){W.roadD[k]=Math.max(1.3,2.8+d);W.roadA[k]=0;W.roadS[k]=1536;W.roadT[k]=0}}
+  Q.road=L.to(0,34);const box=(u,v,hx,hz,h,o={})=>{const[x,z]=L.to(u,v),b={x,z,yaw:YAW+(o.yaw||0),hx,hz,y0:y-1,y1:y+h};W.boxes.push(b);return b};
+  {const b=BARN;box(b.u+b.hx-.1,b.v,.2,b.hz,b.h);box(b.u-b.hx+.1,b.v,.2,b.hz,b.h);box(b.u,b.v-b.hz+.1,b.hx,.2,b.h);box(b.u+2.9,b.v-3.6,1.5,.5,1.2)}
+  Q.cover=box(SHEET.u,SHEET.v,.95,2.05,1.25);for(const u of[-1.6,4.0])box(u,-6.8,.12,.12,3);box(1.2,-14.3,2.9,.12,3);
+  box(HOUSE.u,HOUSE.v,HOUSE.hx,HOUSE.hz,4.6);for(const[u,v,a,l,w]of COVERS)box(u,v,w,l,1.3,{yaw:a});box(-13.6,-3.4,.7,.5,2.2);
+  // what lies about
+  const R=rng(4711),p=(k,u,v,a=R()*6)=>putProp(k,...L.to(u,v),a,R());putDecor('tyres',L,-2.3,-4.6,.3,.4,{box:[.35,.35,.9]});putDecor('tyres',L,-14.4,-8.4,.1,.5,{box:[.35,.35,.9]});putDecor('tyres',L,-15.3,-8.1,.1,.5,{box:[.35,.35,.9]});putDecor('wood',L,8.9,-13.4,Math.PI/2,.4,{box:[1.1,.42,1.1]});putDecor('bench',L,12.6,-7.9,0,.4);putDecor('logs',L,-17.2,-13.6,1.5,.4,{box:[2.6,.75,1.3]});putDecor('mail',L,2.6,27.6,0,.3);putDecor('trough',L,18,-3.5,1.5,.5,{box:[1.1,.4,.7]});putDecor('kennel',L,18.6,-8.4,-1.2,.4,{box:[.4,.5,.9]});
+  p('bale',-4.9,-15.9);p('bale',-5.0,-14.5);p('bin',9.4,-10.2,YAW);for(let i=0;i<4;i++)p('pot',10.6+i*1.4,-8.45);p('chair',14.4,-7.9,YAW-.2);p('crate',-3.7,-9.0);p('crate',-3.9,-8.3);p('tin',4.7,-7.4);
+  const prop=(kind,u,v,r,h,m)=>{const[x,z]=L.to(u,v);W.props.push({kind,x,z,y:Y(x,z),r,h,m,yaw:R()*6.28,c:R(),tip:false})};for(const[u,v]of[[-12.9,-5.4],[-12.3,-4.9],[-12.7,-4.4],[4.9,-12.4]])prop('drum',u,v,.32,.9,.45);for(const[u,v]of[[-3,-5.6],[-11.8,2.8]])prop('tyre',u,v,.36,.25,.15);prop('stack',5.2,-9.2,.38,.75,.55);prop('stack',5.1,-10.4,.38,.5,.55);
+  const rail=(a,b,n)=>{for(let i=0;i<n;i++)putFence(L.to(lerp(a[0],b[0],i/n),lerp(a[1],b[1],i/n)),L.to(lerp(a[0],b[0],(i+1)/n),lerp(a[1],b[1],(i+1)/n)),'rail',.5)};rail([-3.2,15.5],[-20.5,14],7);rail([-20.5,14],[-20.8,-18],13);rail([4.2,15.5],[21,13.5],7);rail([21,13.5],[21.4,-18],13);
+  for(const[u,v,s,t]of[[-13.5,9.6,1.5,1],[9.6,10.2,1.15,1],[21.5,-19.5,1.3,1],[4.4,-20.5,1.4,1],[-3.6,-22.4,1.5,0],[-14,-22.6,1.35,1],[-21.8,-20.8,1.2,0],[12.6,-21.6,1.25,0],[8,17.2,.9,1]])W.lotTrees.push([...L.to(u,v),s,t]);
+}
+// the car on blocks belongs to the same list as the wrecks at the speedway, and comes after them
+export function yardWreck(){const q=W.yard,w=WRECK,[x,z]=q.to(w.u,w.v);W.wrecks.push({key:w.key,x,z,y:Y(x,z)+.22,yaw:YAW+w.yaw});W.boxes.push({x,z,yaw:YAW+w.yaw,hx:.85,hz:1.9,y0:q.y-1,y1:q.y+1.2})}
+// ---------------------------------------------------------------- drawing
+// a cloth over a car: the shape of the car on top, folds down the sides, and a hem on the ground
+export function drape(g,len,wid,col,top=1.2,seed=1){const R=rng(seed*97+5),n=30,m=18,f0=R()*6,P=[],prof=z=>{const q=(z+1)/2;/* tail to nose */const s=(a,b)=>{const t=clamp((q-a)/(b-a),0,1);return t*t*(3-2*t)};return lerp(lerp(.82,1,s(.10,.30)),.68,s(.50,.72))};
+  for(let j=0;j<=m;j++){P.push([]);for(let i=0;i<=n;i++){const a=i/n*Math.PI*2,r=Math.pow(j/m,.8),ca=Math.cos(a),sa=Math.sin(a),k=1/Math.pow(Math.abs(ca)**4+Math.abs(sa)**4,.25),e=r*1.42,in_=Math.min(1,e),out=Math.max(0,e-1)/.42,fold=out*(.055*Math.sin(a*9+f0)+.035*Math.sin(a*17+f0*2));
+    const x=ca*k*in_*wid*(1+out*.05)+ca*fold*1.6,z=sa*k*in_*len*(1+out*.025)+sa*fold*1.6,zz=clamp(z/len,-1,1),cab=1-.16*Math.pow(Math.abs(x/wid),3);let h=top*prof(zz)*cab*(1-.13*Math.pow(Math.abs(zz),6));if(out>0)h=lerp(h,.02+.03*Math.sin(a*9+f0),Math.pow(out,.82));h+=(R()-.5)*.012;P[j].push([x,h,z])}P[j][n]=P[j][0]}
+  for(let j=0;j<m;j++)for(let i=0;i<n;i++){const k=.94+.10*Math.sin(i*9/n*6.283+f0)*(j>m*.6?1:.2);g.quad(P[j+1][i+1],P[j+1][i],P[j][i],P[j][i+1],col.map(v=>v*k))}
+  // rope round the middle, and stones to hold the hem
+  for(let s=0;s<2;s++){const z0=s?-.32:.30;for(const q of[1,-1]){const[x,z]=[q*(wid+.12),z0*len*2];g.box(x,.08,z,.13,.09,.11,[.58,.57,.54],.7)}}}
+// cloth is soft: the light on it runs on across the folds instead of stopping at every facet
+function soft(g){const p=g.attributes.position.array,n=g.attributes.normal.array,S=new Map,k=i=>Math.round(p[i]*100)+','+Math.round(p[i+1]*100)+','+Math.round(p[i+2]*100);for(let i=0;i<p.length;i+=3){const a=S.get(k(i))||S.set(k(i),[0,0,0]).get(k(i));for(let j=0;j<3;j++)a[j]+=n[i+j]}for(let i=0;i<p.length;i+=3){const a=S.get(k(i)),l=H(...a)||1;for(let j=0;j<3;j++)n[i+j]=a[j]/l}return g}
+export function buildYard(gfx,{Geo,TG,add,M,D,LY,ns,pack}){const Q=W.yard;if(!Q)return;const y0=Q.y,t=new TG,red=[.62,.26,.19],wt=[.93,.91,.84],put=(u,v,a)=>{const c=Math.cos(YAW+a),s=Math.sin(YAW+a),[x,z]=Q.to(u,v);return q=>[x+c*q[0]+s*q[2],y0+q[1],z-s*q[0]+c*q[2]]};
+  // ---- the barn: board walls gone silver at the foot, a loft door, sliding doors pushed open, hay and a bench inside
+  {const{u,v,hx:w,hz:d,h}=BARN,b=-.7,H2=3.1,in_=red.map(q=>q*.62);t.x=put(u,v,0);const wall=(a,z,c,e)=>{t.wall(a,z,c,e,b,1.0,[.52,.40,.33],LY.plank,2.2);t.wall(a,z,c,e,1.0,h,red,LY.plank,2.2)};wall(w,d,w,-d);wall(-w,-d,-w,d);wall(w,-d,-w,-d);t.wall(w-.18,-d,w-.18,d,b,h,in_,LY.plank,2.2);t.wall(-w+.18,d,-w+.18,-d,b,h,in_,LY.plank,2.2);t.wall(-w,-d+.18,w,-d+.18,b,h,in_,LY.plank,2.2);
+    for(const q of[1,-1]){t.box(q*(w-1.0),h/2-.2,d,1.0,h/2+.2,.09,red,LY.plank,2.2);/* a door on its rail */t.box(q*(w-.7),1.78,d+.17,1.55,1.83,.05,red.map(v=>v*.86),LY.plank,2);for(const y of[.32,1.8,3.44])t.box(q*(w-.7),y,d+.235,1.55,.09,.02,wt);for(const x of[-1.46,1.46])t.box(q*(w-.7)+x,1.88,d+.235,.09,1.62,.02,wt);t.box(q*(w-.06),h/2-.2,d+.03,.1,h/2+.2,.12,wt)}t.box(0,4.15,d,w-1.9,.5,.09,red,LY.plank);t.box(0,3.68,d+.15,w+.3,.05,.05,[.30,.30,.30]);
+    // gable ends, with the loft door
+    for(const[z,s]of[[d,1],[-d,-1]]){t.tri([-w*s,h-.1,z],[w*s,h-.1,z],[0,h+H2,z],red,LY.plank,[0,0],[4.6,0],[2.3,1.4]);t.tri([w*s,h-.1,z-.08*s],[-w*s,h-.1,z-.08*s],[0,h+H2,z-.08*s],in_,LY.plank,[0,0],[4.6,0],[2.3,1.4])}t.box(0,5.45,d+.05,.75,.72,.05,red.map(v=>v*.8),LY.plank,1.5);for(const[x,y,a,e]of[[0,6.2,.85,.06],[0,4.7,.85,.06],[.8,5.45,.06,.8],[-.8,5.45,.06,.8]])t.box(x,y,d+.12,a,e,.02,wt);t.box(0,h+H2-.45,d+.9,.09,.09,1.0,[.40,.30,.22]);
+    const X=w+.55,za=d+.6,k=H2/w,e=h-.1-k*.55,A=[X,e,za],B=[X,e,-za],C=[0,h+H2+.05,-za],E=[0,h+H2+.05,za],a=[-X,e,-za],f=[-X,e,za],rc=[.60,.56,.53],lo=p=>[p[0],p[1]-.09,p[2]];t.quad(A,B,C,E,rc,LY.iron,0,0,5.6,2.4);t.quad(a,f,E,C,rc,LY.iron,0,0,5.6,2.4);for(const[p,q,r,s]of[[B,A,E,C],[f,a,C,E]])t.quad(lo(p),lo(q),lo(r),lo(s),rc.map(v=>v*.5),LY.iron,0,0,5.6,2.4);for(const[p,q]of[[A,E],[E,f]]){const o=r=>[r[0],r[1],r[2]+.03];t.quad(o([p[0],p[1]-.26,p[2]]),o([q[0],q[1]-.26,q[2]]),o(q),o(p),wt)}t.box(0,h+H2+.06,0,.16,.05,za,[.46,.44,.42]);
+    for(let i=0;i<5;i++){const z=-d+1.2+i*2.45;t.box(0,h-.12,z,w-.2,.1,.09,[.42,.32,.24]);}for(let i=0;i<9;i++)t.box(-w+1.1+(i%3)*1.15,.34+(i>5?.66:0),-d+1+(i>5?.3:0)+((i/3|0)%2)*.95,.54,.33,.46,[.84,.72,.38],LY.leaf,1);
+    t.box(2.9,.86,-3.6,1.5,.06,.5,[.52,.38,.26],LY.plank,1);for(const x of[1.6,4.2])t.box(x,.4,-3.6,.07,.42,.42,[.40,.30,.22]);t.box(3.1,1.6,-3.98,1.3,.03,.13,[.50,.38,.28]);
+    // his name over the doors
+    t.quad([-2.5,3.80,d+.115],[2.5,3.80,d+.115],[2.5,4.58,d+.115],[-2.5,4.58,d+.115],[1,1,1],LY.city-1)}
+  // ---- the open shed his own car lives in
+  {t.x=put(1.2,-10.6,0);const po=[.46,.36,.27];for(const x of[-2.8,2.8])for(const z of[3.8,0,-3.7])t.box(x,1.3,z,.11,1.9,.11,po,LY.plank,1);for(const x of[-2.8,2.8])t.box(x,2.95+.0,0,.09,.12,4.0,po,LY.plank,1);t.wall(2.9,-3.7,-2.9,-3.7,-.6,3.0,[.56,.46,.38],LY.plank,2.2);t.wall(-2.9,-3.62,2.9,-3.62,-.6,3.0,[.44,.35,.28],LY.plank,2.2);const rc=[.50,.36,.29],A=[-3.3,2.95,4.5],B=[3.3,2.95,4.5],C=[3.3,3.75,-4.2],E=[-3.3,3.75,-4.2],lo=p=>[p[0],p[1]-.1,p[2]];t.quad(A,B,C,E,rc,LY.iron,0,0,2.6,3.6);t.quad(lo(B),lo(A),lo(E),lo(C),rc.map(v=>v*.55),LY.iron,0,0,2.6,3.6);t.quad(lo(A),lo(B),B,A,wt);t.box(0,3.0,3.8,2.9,.10,.08,po,LY.plank,1);
+    // a shelf along the back: tins, a radio, trophies he does not talk about
+    t.box(0,1.75,-3.42,2.3,.03,.17,[.52,.40,.30]);const K=[[.74,.20,.15],[.20,.36,.50],[.86,.70,.30],[.32,.42,.30],[.82,.80,.74]];for(let i=0;i<9;i++)t.box(-2+i*.42,1.87+(i%3)*.02,-3.42,.09,.10+(i%3)*.02,.09,K[i%5]);for(const x of[1.75,2.05])t.box(x,1.92,-3.42,.05,.14,.05,[.86,.68,.24]);t.quad([-1.2,2.05,-3.60],[1.2,2.05,-3.60],[1.2,2.75,-3.60],[-1.2,2.75,-3.60],[1,1,1],LY.shopO??LY.board)}
+  // ---- the cottage
+  {const{u,v,hx,hz}=HOUSE;t.x=put(u,v,0);const c=[.92,.88,.78],h=2.9;t.box(0,(h-.7)/2,0,hx,(h+.7)/2,hz,c,LY.render);t.gable(0,0,hx,hz,h,2.7,[.40,.42,.46],LY.slate,c,LY.render);t.box(hx-1.0,h+2.7,.2,.42,1.1,.42,[.70,.44,.34],LY.brick,1.6);t.box(hx-1.0,h+3.85,.2,.5,.07,.5,[.62,.60,.56]);for(const x of[-.18,.18])t.box(hx-1.0+x,h+4.1,.2,.12,.2,.12,[.66,.36,.26]);
+    const f=hz+.04,win=(x,w=.62,y=1.0)=>{t.quad([x-w,y,f],[x+w,y,f],[x+w,y+1.25,f],[x-w,y+1.25,f],wt,LY.winA);t.box(x,y-.06,f+.05,w+.1,.05,.1,wt);for(const s of[1,-1])t.box(x+s*(w+.24),y+.62,f+.02,.19,.66,.025,[.24,.38,.36],LY.board,.8)};win(-3.0);win(2.9);t.quad([-.5,.02,f],[.5,.02,f],[.5,2.12,f],[-.5,2.12,f],[.24,.38,.36],LY.doorG);t.box(0,.0,f+.75,1.25,.12,.75,[.66,.65,.61],LY.pave,1.2);for(const x of[-1.15,1.15])t.box(x,1.2,f+1.35,.06,1.2,.06,wt);t.quad([-1.45,2.38,f+1.6],[1.45,2.38,f+1.6],[1.45,2.85,f],[-1.45,2.85,f],[.40,.42,.46],LY.slate,0,0,1.2,.7);t.quad([1.45,2.3,f+1.6],[-1.45,2.3,f+1.6],[-1.45,2.77,f],[1.45,2.77,f],[.6,.58,.54]);t.box(.95,1.75,f+.06,.07,.12,.06,[.98,.95,.80]);
+    for(const s of[1,-1]){const X=s*(hx+.04),q=s>0?-1:1;t.quad([X,1,q*-.6],[X,1,q*.6],[X,2.2,q*.6],[X,2.2,q*-.6],wt,LY.winA)}}
+  {t.x=null;const g=pack(t.build());add(g,M,0,0,0)}
+  // ---- plain things: covered cars, an engine on a hoist, the board at the gate, tools
+  const g=new Geo,k=new Geo;COVERS.forEach(([u,v,a,l,w,c],i)=>{k.x=put(u,v,a);drape(k,l,w,c,1.16+i*.06,i+2)});add(soft(k.build()),D,0,0,0);
+  g.x=put(-13.6,-3.4,.5);{const m=[.74,.22,.15],e=[.42,.43,.45];for(const x of[-.5,.5]){g.box(x,.08,.1,.05,.05,.8,m);g.cyl([x,.12,-.62],[0,2.0,-.55],.045,.045,6,m)}g.cyl([0,2.0,-.62],[0,2.35,.75],.055,.055,6,m);g.cyl([0,.5,-.6],[0,1.95,.1],.035,.035,6,[.62,.64,.66]);g.cyl([0,2.3,.68],[0,1.35,.68],.012,.012,4,[.25,.25,.26],false);g.box(0,1.02,.68,.24,.26,.33,e);g.box(0,1.32,.68,.16,.07,.30,[.60,.61,.62]);for(let i=0;i<4;i++){g.cyl([.24,1.14,.46+i*.15],[.40,.98,.46+i*.15],.03,.03,6,[.56,.40,.28]);g.box(-.02,1.41,.46+i*.15,.04,.04,.03,[.2,.2,.2])}g.cyl([0,.98,1.0],[0,.98,1.06],.16,.16,12,[.34,.35,.36])}
+  // blocks under the wreck, and its bonnet leant on the fence
+  {const w=WRECK;g.x=put(w.u,w.v,w.yaw);for(const x of[-.55,.55])for(const z of[1.15,-1.15])for(let i=0;i<2;i++)g.box(x+(i?.02:0),.08+i*.15,z,i?.17:.2,.07,i?.12:.2,i?[.50,.38,.27]:[.66,.65,.62])}
+  // an old hand pump by the shed, and a lamp on the barn
+  g.x=put(5.6,-5.8,-.3);{const c=[.76,.20,.15];g.cyl([0,0,0],[0,.14,0],.34,.30,14,[.52,.52,.50]);g.cyl([0,.14,0],[0,1.45,0],.22,.20,14,c);g.cyl([0,1.45,0],[0,1.52,0],.26,.26,14,wt);g.cyl([0,1.52,0],[0,2.05,0],.17,.20,14,[.78,.85,.84]);g.cyl([0,2.05,0],[0,2.18,0],.24,.16,14,c);g.box(.24,.95,0,.02,.13,.10,wt);g.cyl([.2,1.2,.06],[.34,.45,.16],.02,.02,5,[.1,.1,.1],false)}
+  g.x=put(-3.2,-5.7,0);g.cyl([0,3.75,-.2],[0,3.95,.35],.025,.025,5,[.2,.2,.2]);g.cyl([0,3.95,.35],[0,3.72,.42],.05,.2,10,[.16,.34,.28]);g.cyl([0,3.72,.42],[0,3.68,.42],.13,.10,10,[.98,.95,.80]);
+  // the board where the drive leaves the road
+  g.x=put(-3.4,26.5,.16);for(const x of[-1.05,1.05])g.box(x,.85,0,.07,1.1,.07,[.48,.36,.26]);g.box(0,1.45,0,1.3,.36,.045,[.20,.30,.27]);g.box(0,1.83,0,1.36,.04,.08,[.48,.36,.26]);g.x=null;add(pack(g.build()),D,0,0,0);
+  {const s=new TG;s.x=put(-3.4,26.5,.16);s.quad([-1.24,1.13,.052],[1.24,1.13,.052],[1.24,1.77,.052],[-1.24,1.77,.052],[1,1,1],LY.city-1);s.quad([1.24,1.13,-.052],[-1.24,1.13,-.052],[-1.24,1.77,-.052],[1.24,1.77,-.052],[1,1,1],LY.city-1);add(pack(s.build()),M,0,0,0)}
+  // the sheet over his own car comes off when he does what he said he would, so it is a thing of its own
+  const h=new Geo;drape(h,2.02,.94,[.80,.76,.66],1.26,1);const[x,z]=Q.to(SHEET.u,SHEET.v),m=gfx.sheet=add(soft(h.build()),D,x,y0,z);m.rotation.y=YAW+SHEET.yaw}
+// how far the sheet has been pulled off: 0 it covers the car, 1 it lies in a heap against the back wall
+export function pull(m,k){const q=W.yard,[x,z]=q.to(SHEET.u,SHEET.v-2.75*k);m.position.set(x,q.y+Math.sin(k*3.14)*.35,z);m.scale.set(1,1-.86*k,1-.68*k)}
