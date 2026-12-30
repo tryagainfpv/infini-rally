@@ -26,6 +26,7 @@ import {Replay,blocked} from './replay.js';
 import {Tutorial} from './tutorial.js';
 import {Career,FIRST,RACES} from './career.js';
 import {weaveDrive,ringPlace} from './weave.js';
+import {missions} from './missions.js';
 import {Leash} from './leash.js';
 import {AutoRes} from './autores.js';
 import {EXTRA,DEMO,update} from './edition.js';
@@ -59,7 +60,7 @@ function useDriver(n){G.careerOf?.anew();stopDemo();if(G.race)endRace();const q=
 function clearDriver(n){for(const k of[SKEY,'scree-best-1'])try{localStorage.removeItem(keyOf(k,n))}catch(e){}prof.p[n]={used:false,done:false};storeProf();if(n===slot){loadSave();radio.tune();menu.refresh()}}
 G_drivers={drivers,useDriver,clearDriver,store:()=>storeProf(),prof:()=>prof.p[slot]};
 const storeBest=()=>{const k=Object.keys(best).sort((a,b)=>best[b].at-best[a].at);k.slice(12).forEach(q=>delete best[q]);for(let i=0;i<3;i++)try{localStorage.setItem(keyOf('scree-best-1'),JSON.stringify(best));return}catch(e){k.slice(6-i*2).forEach(q=>{if(best[q])delete best[q].rec})}};
-let unsaved=false;const store=()=>{const w=()=>{try{localStorage.setItem(keyOf(SKEY),JSON.stringify(save));return true}catch(e){return false}};if(w())return;
+let unsaved=false;const store=()=>{if(G.trial){if(!net.room)return;G.trial()}/* a borrowed mission is never written down */const w=()=>{try{localStorage.setItem(keyOf(SKEY),JSON.stringify(save));return true}catch(e){return false}};if(w())return;
   // no room left: the drives behind the best times are the big part, and progress matters more
   if(Object.values(best).some(b=>b.rec)){for(const k in best)delete best[k].rec;storeBest();if(w())return}
   if(!unsaved&&G.mode!=='load'){unsaved=true;toast('This browser is not saving your progress. It will be gone when you close the page.',8)}};
@@ -277,7 +278,7 @@ const ARC=[175,128,104,80,58,38,20];function noteSvg(n){const a=ARC[n.g]*Math.PI
   const P=v=>v.map(x=>x.toFixed(1)).join(' ');return`<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 60L${p.map(P).join('L')}" fill="none" stroke="#15181a" stroke-width="7"/><path d="M${P([t[0]+d[0]*5,t[1]+d[1]*5])}L${P([e[0]+o[0]*10,e[1]+o[1]*10])}L${P([e[0]-o[0]*10,e[1]-o[1]*10])}Z" fill="#cf2f24"/><circle cx="32" cy="60" r="4" fill="#15181a"/></svg>`}
 let hudN=0,noteK='',sd=null,cineT=0;function hud(dt,now){if(M.redraw){M.redraw=false;if(G.mode==='map')drawMap()}if(bigT>0&&(bigT-=dt)<=0)$('msg').textContent='';if(subT>0&&(subT-=dt)<=0)$('sub').classList.add('hide');hudN++;if(G.mode==='res'&&hudN%20===0)drawRes();
   for(const r of G.rem.values()){ex.copy(r.veh.pos);ex.y+=1.7;const d=ex.distanceTo(gfx.cam.position);ex.project(gfx.cam);const on=ex.z<1&&Math.abs(ex.x)<1.1&&d<350&&G.mode==='drive';r.tag.style.display=on?'':'none';if(on)r.tag.style.transform=`translate(${((ex.x*.5+.5)*VIEW.w).toFixed(1)}px,${((-ex.y*.5+.5)*VIEW.h).toFixed(1)}px) translate(-50%,-100%)`}
-  way.pin(gfx.cam,ex,VIEW,guide()&&G.mode==='drive');if(G.mode!=='drive'&&G.mode!=='res')return;way.update(dt,guide()&&G.mode==='drive');cineT=document.body.classList.contains('cine')?cineT+dt:0;if(cineT<1.2){if(hudN%2===0)dash();else mini()}
+  way.pin(gfx.cam,ex,VIEW,guide()&&G.mode==='drive');if(G.career?.calling)G.career.page(gfx.cam,ex);if(G.mode!=='drive'&&G.mode!=='res')return;way.update(dt,guide()&&G.mode==='drive');cineT=document.body.classList.contains('cine')?cineT+dt:0;if(cineT<1.2){if(hudN%2===0)dash();else mini()}
   const r=G.race;if(!r||hudN%8)return;const e=r.entries.find(q=>q.me);$('stand').classList.remove('hide');const o=r.order||r.entries,p=o.indexOf(e)+1,st=$('stand');if(!e){st.textContent='';sd=null}const el=(t,x,c)=>{const q=document.createElement(t);if(x!=null)q.textContent=x;if(c)q.className=c;return q};
   if(e){const cp=`Checkpoint ${Math.min(e.next-1,r.total)} of ${r.total}`+(r.route.loop&&r.laps>1?` · Lap ${Math.min(r.laps,Math.floor((e.next-1)/(r.nCp-1))+1)}/${r.laps}`:''),tb=G.career?.toBeat||'';
     // the table is made once and after that only the words in it change
@@ -360,7 +361,7 @@ function director(dt){if(!G.demo||G.mode!=='title'){return}const c=gfx.cam,r=G.r
   const g=Math.max(groundHeight(_p.x,_p.z,p.y),WATER)+.3;if(_p.y<g)_p.y=g;lid(_p,p.y);c.position.copy(_p);_q.x+=sway(.9,.03);_q.y+=sway(1.1,.03);c.lookAt(_q);if(VIEW.w<VIEW.h)fov=Math.min(86,fov*1.35);if(Math.abs(c.fov-fov)>.05){c.fov=fov;c.updateProjectionMatrix()}}
 
 // ------------------------------------------------------------------ screens and controls
-let menu,inv,replay;function toTitle(scr){G.career?.stop();G.careerOf?.roamOff();G.story=false;if(replay)replay.rec=null;if(G.race&&!G.demo)endRace();if(!net.room)shed();setMode('title');menu.reset(scr);if(scr!=='lobby')startDemo()}
+let menu,inv,replay;function toTitle(scr){G.career?.stop();G.careerOf?.roamOff();G.story=false;if(replay)replay.rec=null;if(G.race&&!G.demo)endRace();G.trial?.();if(!net.room)shed();setMode('title');menu.reset(scr);if(scr!=='lobby')startDemo()}
 // ---- multiplayer: host, join by code, or pick from the list. Everyone gathers in the speedway car park.
 function gather(){stopDemo();shed();if(save.own.includes(me.key))save.back=me.key;if(cars().includes(save.mcar)&&save.mcar!==me.key)setCar(save.mcar,me.pos.x,me.pos.z,me.yaw);setMode('title');menu.go('lobby');park(0);try{location.hash='lobby-'+net.code}catch(e){}setTimeout(()=>{if(!net.room||G.mode!=='title')return;for(let i=0;i<W.bays.length;i++){const b=W.bays[i];if([...G.rem.values()].some(r=>Math.hypot(r.veh.pos.x-b.x,r.veh.pos.z-b.z)<3))continue;park(i);break}},900)}
 async function hostLobby(){const s=menu.scr;menu.busy('Opening a lobby…');const r=await net.host(true);if(r==='ok'){if(menu.scr!==s||G.mode!=='title')return leaveLobby();gather()}else if(r!=='left')menu.busy(WHY[r]||WHY.fail)}
@@ -391,7 +392,7 @@ let radio;function initUI(){replay=G.rp=new Replay({G,CARS,gfx,fx,snd,broken,men
   const shared={G,gfx,snd,radio,menu,traf,cams:cam,touch,others,me:()=>me,hist:()=>hist,stopDemo,endRace,setWorld,setCar,setMode,repair,fit:c=>{const w=VIEW.rect($('mapc').parentElement);M.w=w.width;M.h=w.height;const x=c.map(p=>p[0]),z=c.map(p=>p[1]),a=Math.min(...x),b=Math.max(...x),d=Math.min(...z),e=Math.max(...z);M.s=clamp(Math.min((M.w-150)/(b-a+1),(M.h-Math.min(260,M.h*.55))/(e-d+1)),.05,1.2);M.x=(a+b)/2;M.z=(d+e)/2-M.h*.04/M.s},reroute,toast,act,noteSvg,ghostOf,CARS,replay:()=>replay,leaving,roadYaw,putBack,say:ids=>snd.say(ids),toTitle,done:()=>{prof.p[slot].done=true;storeProf()},save,store,net,fx,way,results,startRace,prep:prepRoute,gate:c=>mkGate(c),openGarage,mesh:f=>{const g=new Geo;f(g);const m=new THREE.Mesh(g.build(),trimMat);m.frustumCulled=false;return m},world:applyWorld,quiet:()=>!snd.ctx||(snd.vq||0)<snd.ctx.currentTime,model:()=>model,garage:()=>{garageOf();store()},
     // the car as it looks now is what rewinding goes back to
     keepLook:()=>{dver++;dsnap.clear();dsnap.set(dver,model.snap());hist.length=0}};
-  const tut=G.tutorial=new Tutorial(shared),career=new Career(shared);G.careerOf=career;$('tuts').onclick=()=>G.career?.nextLine();
+  const tut=G.tutorial=new Tutorial(shared),career=new Career(shared);G.careerOf=career;$('tuts').onclick=()=>G.career?.nextLine();G.missions=missions?.(menu,shared);
   const seg=(id,get,set)=>{const b=[...$(id).children],u=()=>b.forEach(q=>q.setAttribute('aria-pressed',+q.dataset.v===+get()));b.forEach(q=>q.onclick=()=>{set(+q.dataset.v);u()});u();const o=menu.sync;menu.sync=()=>{o();u()}};
   seg('oloop',()=>M.loop,v=>{M.loop=v;reroute()});seg('olaps',()=>M.laps,v=>{M.laps=v;reroute()});seg('ofill',()=>M.fill,v=>M.fill=v);seg('oskill',()=>M.skill,v=>M.skill=v);
   const mc=$('mapc'),pt=new Map;let mv=0,pd=0;const loc=e=>{const b=VIEW.rect(mc),p=VIEW.pt(e);return[p[0]-b.left,p[1]-b.top]};

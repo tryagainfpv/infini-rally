@@ -44,8 +44,8 @@ export class Vehicle{
     f.set(0,0,1).applyQuaternion(this.q);l.set(1,0,0).applyQuaternion(this.q);
     const vf=f.dot(this.v),spd=this.v.length(),yr=this.w.y;
     // steering: caster pulls the wheels toward the direction of travel, the driver adds slip on top
-    const beta=vf>3?Math.atan2(l.dot(this.v)+yr*(s.fa-this.zc),Math.max(vf,1)):0,al=(this.arc&&this.human?0:this.assist.align)*sstep(3,12,vf); // arcade never steers for the player
-    const lim=this.arc&&this.human?lerp(.6,.2,sstep(5,34,spd)):lerp(.62,.3,sstep(5,30,spd)),tgt=clamp(beta*al+c.steer*lim,-.68,.68);
+    const beta=vf>3?Math.atan2(l.dot(this.v)+yr*(s.fa-this.zc),Math.max(vf,1)):0,al=(this.arc&&this.human&&!this.led?0:this.assist.align)*sstep(3,12,vf); // arcade never steers for the player
+    const lim=this.arc&&this.human&&!this.led?lerp(.6,.2,sstep(5,34,spd)):lerp(.62,.3,sstep(5,30,spd)),tgt=clamp(beta*al+c.steer*lim,-.68,.68);
     this.st=(this.st||0)+clamp(tgt-(this.st||0),-4.5*DT,4.5*DT);
     // reverse and gears
     let th=c.throttle,br=c.brake;if(this.hold){this.gear=1;br=1;c.hand=1;this.v.x*=.8;this.v.z*=.8}
