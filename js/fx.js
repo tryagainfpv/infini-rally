@@ -8,6 +8,7 @@ import {CLIPS} from './clips.js';
 import {EngineAudio,glide} from './engineaudio.js';
 import {TyreAudio} from './tyreaudio.js';
 import {Ground} from './ground.js';
+import {Rain} from './rain.js';
 import {clamp,lerp,sstep} from './util.js';
 const N=1500;
 export class Fx{
@@ -70,7 +71,7 @@ export class Sound{
     this.me=new EngineAudio(c,bus,true);this.me.onpop=()=>this.popped=.06;this.ot=[new EngineAudio(c,bus),new EngineAudio(c,bus)];
     // silent while the window is in the background, and fully stopped while it is hidden
     if(!this.watch){this.watch=true;addEventListener('blur',()=>this.away=true);addEventListener('focus',()=>this.away=false);document.addEventListener('visibilitychange',()=>{if(this.ctx)document.hidden?this.ctx.suspend():this.ctx.resume()})}
-    this.gd=new Ground(c,out);this.sk=new TyreAudio(c,out);this.so=new TyreAudio(c,out);this.wi=noise('lowpass',500,.3);this.rn=noise('highpass',2600,.4);this.tn=noise('bandpass',620,.55);this.nb=nb;this.voice()}catch(e){this.ctx=null}}
+    this.gd=new Ground(c,out);this.sk=new TyreAudio(c,out);this.so=new TyreAudio(c,out);this.wi=noise('lowpass',500,.3);this.rn=new Rain(c,out);this.tn=noise('bandpass',620,.55);this.nb=nb;this.voice()}catch(e){this.ctx=null}}
   // the co-driver: short recorded clips, queued back to back
   voice(){if(performance.now()<(this.vno||0))return Promise.resolve(false);/* it failed a moment ago */return this.vp||(this.vp=(async()=>{try{if(!this.ctx)return false;const r=await fetch('./audio/codriver.mp3');if(!r.ok)throw 0;this.vb=await this.ctx.decodeAudioData(await r.arrayBuffer());return true}catch(e){this.vp=null;this.vno=performance.now()+5000;return false}})())}
   say(ids,now){if(!this.ctx||!this.cvol||this.mute)return false;if(!this.vb){this.voice();return false}const c=this.ctx,t=c.currentTime;if(now&&this.vs){for(const s of this.vs)try{s.stop()}catch(e){}this.vq=0}this.vs=(this.vs||[]).filter(s=>s.end>t);let q=Math.max(t+.02,this.vq||0);if(q-t>2.2)return false;
@@ -98,7 +99,7 @@ export class Sound{
     // tyres on tarmac: yours, and the nearest other car's
     const tl=.4+this.gvol*1.2;this.sk.set(v,{level:far*tl*(inn===2?.6:1),tone:inn===2?1900:clamp(12000/(1+Math.max(0,dist-8)*.03),1800,12000),pan:dist>9?side(v,rt)*.8:0,pitch:dp,wet:wx.wet});
     {const n=L[0];if(n&&n[1].wheels){const D=n[0],q=n[1],cx=o.cv?o.cv.x:o.free?0:v.v.x,cz=o.cv?o.cv.z:o.free?0:v.v.z;this.so.set(q,{level:tl*.95/(1+D*.09+D*D*.001)*(inn===2?.4:1),tone:clamp((inn===2?1700:12000)/(1+D*.03),900,12000),pan:side(q,rt)*.85,pitch:clamp(343/(343+((q.v.x-cx)*(q.pos.x-cam.x)+(q.v.z-cz)*(q.pos.z-cam.z))/Math.max(1,D)),.8,1.25),wet:wx.wet})}else this.so.set(null)}
-    let a=0;for(const w of v.wheels)if(w.on){const as=w.surf.asph||0;a+=(1-as)*(sp*.006+w.slip*.012)}const gw_=this.gd.set(v,sp,this.gvol*1.25*far*(inn===2?.75:1),wx.wet);this.set(this.wi.g.gain,Math.min(sp*sp*.0001,.2)*(inn===2?1.3:1)*far);this.set(this.rn.g.gain,wx.wet*(inn===2?.11:.07));
+    let a=0;for(const w of v.wheels)if(w.on){const as=w.surf.asph||0;a+=(1-as)*(sp*.006+w.slip*.012)}const gw_=this.gd.set(v,sp,this.gvol*1.25*far*(inn===2?.75:1),wx.wet);this.set(this.wi.g.gain,Math.min(sp*sp*.0001,.2)*(inn===2?1.3:1)*far);this.rn.set(live?wx.wet:0,sp,inn,.4+this.gvol*1.2,active?dt:0);
     if(gw_.dirt>.1&&sp>7&&R()<dt*Math.min(12,sp*.4))this.burst({f:300+R()*900,q:.7,g:(.06+R()**3*.5)*this.gvol*Math.min(1,a*2)*far,d:.025+R()*.045,a:.003})}
   thump(dv){if(!this.ctx||!this.on)return;const c=this.ctx,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain(),t=c.currentTime,k=clamp(dv*.07,.08,.9);s.buffer=this.nb;f.type='lowpass';f.frequency.setValueAtTime(900+dv*140,t);f.frequency.exponentialRampToValueAtTime(90,t+.3);g.gain.setValueAtTime(k*2.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.35);s.connect(f).connect(g).connect(this.out);s.start(t,Math.random(),.4)}
   // cars going by on the highway: tyre roar that swells and drops in pitch as each one passes

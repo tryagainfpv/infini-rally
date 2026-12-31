@@ -16,13 +16,13 @@ export function groundLoop(kind,sec=2.6){
   else if(kind==='forest'){for(let i=0;i<110;i++)swish(900+R()*1500,1.1,35+R()*80,1.6*R()+.4);for(let i=0;i<120;i++)grit(1000+R()*1500,.8,2+R()*4,R()**2*4.5);for(let i=0;i<60;i++)hit(80+R()*90,20+R()*22,.35+R()*.45);bed(120,420,.5)}
   else if(kind==='sand'){bed(150,620,2.6);for(let i=0;i<70;i++)swish(520+R()*380,1.2,90+R()*160,.9)}
   else if(kind==='asphalt'){bed(60,260,3.2);bed(400,800,.3);for(let i=0;i<70;i++)swish(240+R()*160,2.5,120+R()*160,.7)}
-  else{for(let i=0;i<520;i++)swish(3200+R()*4200,.7,18+R()*50,1);for(let i=0;i<260;i++)grit(1500+R()*1900,.6,2+R()*4,R()**2*1.2)} // wet
+  else{bed(170,620,2.4);for(let i=0;i<300;i++)swish(520+R()*900,.7,50+R()*110,.9);for(let i=0;i<160;i++)grit(700+R()*900,.6,3+R()*6,R()**2*1.0);dull(2100)} // wet: water thrown up by the tyres, a soft rush and no hiss
   let e=0;for(const v of y)e+=v*v;e=.15/Math.sqrt(e/n);for(let i=0;i<n;i++)y[i]=Math.tanh(y[i]*e*.9)/.9;return y}
 export const KINDS=['dirt','grass','forest','sand','asphalt','wet'];
 export class Ground{
   constructor(ctx,out){this.c=ctx;this.l={};let i=0;const go=()=>{const k=KINDS[i++];if(!k)return;const y=groundLoop(k),b=ctx.createBuffer(1,y.length,SR);b.copyToChannel(y,0);const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=b;s.loop=true;g.gain.value=0;s.connect(g).connect(out);s.start(0,Math.random()*2);this.l[k]={s,g};setTimeout(go,8)};setTimeout(go,0)}
   // level 0 to 1 overall; cabin dulls nothing here, the caller scales it
-  set(v,sp,level,wet){const w={dirt:0,grass:0,forest:0,sand:0,asphalt:0,wet:0},t=this.c.currentTime;let sl=0;for(const q of v.wheels)if(q.on){const k=q.surf.name==='rock'?'dirt':q.surf.name,road=k==='asphalt',a=Math.min(1,sp*(road?.022:.034)+(road?0:Math.min(q.slip,9)*.055));if(k in w)w[k]+=a/4;if(wet||q.water>.02)w.wet+=Math.min(1,sp*.03)*(q.water>.02?.5:road?.28:.14);sl+=q.slip/4}
-    const gain={dirt:.62,grass:.62,forest:.66,sand:.6,asphalt:.42,wet:.6};for(const k in this.l){glide(this.l[k].g.gain,w[k]*gain[k]*level,.05,t);glide(this.l[k].s.playbackRate,k==='dirt'||k==='forest'?Math.min(1.16,.84+sp*.008+Math.min(sl,8)*.012):Math.min(1.5,.75+sp*.015+Math.min(sl,8)*.015),.08,t)}
+  set(v,sp,level,wet){const w={dirt:0,grass:0,forest:0,sand:0,asphalt:0,wet:0},t=this.c.currentTime;let sl=0;for(const q of v.wheels)if(q.on){const k=q.surf.name==='rock'?'dirt':q.surf.name,road=k==='asphalt',a=Math.min(1,sp*(road?.022:.034)+(road?0:Math.min(q.slip,9)*.055));if(k in w)w[k]+=a/4;if(wet||q.water>.02)w.wet+=Math.min(1,sp*.03)*(q.water>.02?.9:road?.28:.14);sl+=q.slip/4}
+    const gain={dirt:.62,grass:.62,forest:.66,sand:.6,asphalt:.42,wet:.30};for(const k in this.l){glide(this.l[k].g.gain,w[k]*gain[k]*level,.05,t);glide(this.l[k].s.playbackRate,k==='dirt'||k==='forest'?Math.min(1.16,.84+sp*.008+Math.min(sl,8)*.012):Math.min(1.5,.75+sp*.015+Math.min(sl,8)*.015),.08,t)}
     return w}
 }
