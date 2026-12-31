@@ -143,11 +143,11 @@ const A=this.A,T=W.track,m=A.me();while(ks.length<5)ks.push([ORDER[ks.length+2],
   // the next corner, called and shown as it will be in a race
   // (a square turn at a junction is a one here: the word hairpin is kept for the corner the lesson is about)
   gr(n){return n===this.hair?0:Math.max(1,n.g)}
-  // one call: the corner, and the one it runs straight into
-  call(n){const out=[],w=q=>(q.left?'l':'r')+Math.min(6,this.gr(q));for(let i=this.nl.indexOf(n),c=0;c<3;c++){const q=this.nl[i+c];this.called.add(q);out.push(w(q));const x=this.nl[i+c+1];if(!x||x===this.hair||q===this.hair||this.called.has(x)||x.s-q.e>26||c===2)break;out.push('into')}this.spoke=this.t;this.A.say(out)}
+  // one call, one corner
+  call(n){this.called.add(n);this.spoke=this.t;this.A.say([(n.left?'l':'r')+Math.min(6,this.gr(n))])}
   notes(){const v=this.A.me().v.length(),gr=n=>this.gr(n);let n=null;
-    // called early: a good six seconds of road before the corner, and the next one as soon as there is a gap to say it in
-    if(!this.line&&!(this.t-this.spoke<1.7)){const q=this.nl.find(q=>!this.called.has(q)&&q!==this.hair&&q.s-this.s>12);if(q&&q.s-this.s<v*4.4+70)this.call(q)}
+    // on the way up to the corner, and the next one once this one is behind
+    if(!this.line&&!(this.t-this.spoke<1.2)){const q=this.nl.find(q=>!this.called.has(q)&&q!==this.hair&&q.s-this.s>8),b=q&&this.nl[this.nl.indexOf(q)-1];if(q&&q.s-this.s<v*3+30&&!(b&&this.s<b.s+(b.e-b.s)*.6))this.call(q)}
     for(const q of this.route?.notes||[])if(q.e>this.s&&q.s-this.s<v*2.5+45){n=q;break}if(!n){if(this.cardS!==0){this.cards();this.cardS=0}this.far=null;return}if(this.cardS!==n.s){this.cards([[n.left,gr(n)]]);this.cardS=n.s}this.far=()=>n.s-this.s;}
   glow(id){for(const e of document.querySelectorAll('.tutg'))e.classList.remove('tutg');if(!id)return;const e=$(id);e.classList.add('tutg');e.scrollIntoView({block:'center'});this.A.menu.aim(id==='mstart'?e:e.querySelector('button'))}
   // which controls on the map panel can be used just now
